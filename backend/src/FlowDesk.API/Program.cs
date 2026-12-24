@@ -16,6 +16,9 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The longest valid request is a task description of 8,000 characters.
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 256 * 1024);
+
 builder.Services.AddSerilog((_, logger) => logger.ReadFrom.Configuration(builder.Configuration));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();

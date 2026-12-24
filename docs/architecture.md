@@ -303,17 +303,28 @@ A cache key contains the workspace's version number. Every change raises the num
 
 ## Performance
 
-Measured with the explicit test `Measure_with_50000_tasks`: one workspace with 50,000 tasks, 200 projects and 100,000 audit entries, API inside the test process and PostgreSQL 17 and Redis in containers, all on one Windows laptop, 20 requests each after warming up, on 24 December 2026. The numbers describe that setup, not a server.
+Measured with the explicit test `Measure_with_50000_tasks`: one workspace with 50,000 tasks, 200 projects and 100,000 audit entries, the API inside the test process, PostgreSQL 17 and Redis 7 in containers, all on one Windows laptop. 20 sequential requests each after warming up, on 25 December 2026. The numbers describe that setup, not a server under load.
 
-| Request | Median | Slowest |
-|---|---|---|
-| Dashboard, computed | 76 ms | 93 ms |
-| Dashboard, from the cache | 6 ms | 11 ms |
-| Activity, first page | 19 ms | 21 ms |
-| Activity, text search | 548 ms | 564 ms |
-| Project list with progress | 11 ms | 12 ms |
+| Request | Median | Slowest | Queries |
+|---|---|---|---|
+| Dashboard, computed | 70 ms | 79 ms | 11 |
+| Dashboard, from the cache | 4 ms | 5 ms | |
+| Board with 500 cards | 9 ms | 18 ms | 3 |
+| Project list with progress | 9 ms | 10 ms | 3 |
+| Activity, first page | 18 ms | 30 ms | 3 |
+| Activity, text search | 531 ms | 556 ms | 3 |
+
+The number of queries includes the membership check and does not depend on the amount of data. `The_number_of_queries_does_not_grow_with_the_data` verifies that for eleven endpoints, which rules out N+1 queries there.
 
 The text search reads every entry of the workspace, because no index supports searching inside words. A trigram index would be the next step for workspaces of that size.
+
+To repeat the measurement:
+
+```bash
+cd backend
+dotnet build -c Release
+dotnet run --project tests/FlowDesk.IntegrationTests -c Release --no-build -- -explicit only -showLiveOutput
+```
 
 ## Languages
 

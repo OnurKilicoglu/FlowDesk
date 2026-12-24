@@ -190,7 +190,8 @@ public sealed class AuthEndpointTests(ApiFixture api)
             b => b.UseSetting("Cors:AllowedOrigins:0", "https://allowed.example"));
         var client = app.CreateClient(new WebApplicationFactoryClientOptions
         {
-            BaseAddress = new Uri("https://localhost"), HandleCookies = false
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false
         });
         var token = CookieValue(await RegisterRawAsync(client, ApiFixture.NewEmail()));
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/refresh");

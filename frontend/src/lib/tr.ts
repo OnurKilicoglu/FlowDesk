@@ -407,6 +407,7 @@ export const tr = {
     'Bu kayıt aynı anda başkası tarafından değiştirildi. Yenileyip tekrar deneyin.',
   'A record with the same unique value already exists.': 'Aynı değere sahip bir kayıt zaten var.',
   'This record is still in use and cannot be removed.': 'Bu kayıt hâlâ kullanılıyor, kaldırılamaz.',
+  'The text contains characters that cannot be stored.': 'Metin, saklanamayan karakterler içeriyor.',
   'This name is already in use.': 'Bu ad zaten kullanılıyor.',
   'This customer does not exist.': 'Böyle bir müşteri yok.',
   'This customer has projects. Archive it instead.': 'Bu müşterinin projeleri var. Silmek yerine arşivleyin.',

@@ -37,8 +37,14 @@ public abstract class WorkTestBase(ApiFixture api) : WorkspaceTestBase(api)
     protected static object ProjectBody(string name, Account lead, Account[]? members = null, Guid? customerId = null,
         string status = "Active", string priority = "Medium", DateOnly? start = null, DateOnly? due = null) => new
         {
-            name, leadId = lead.Id, memberIds = members?.Select(m => m.Id), customerId, status, priority,
-            startDate = start, dueDate = due
+            name,
+            leadId = lead.Id,
+            memberIds = members?.Select(m => m.Id),
+            customerId,
+            status,
+            priority,
+            startDate = start,
+            dueDate = due
         };
 
     protected static async Task<ProjectDto> NewProjectAsync(Team team, Account? lead = null, params Account[] members) =>
@@ -76,7 +82,12 @@ public sealed class CustomerEndpointTests(ApiFixture api) : WorkTestBase(api)
 
         var updated = await ReadAsync<CustomerDto>(await team.Admin.Http.PutAsJsonAsync(url, new
         {
-            companyName = " Northwind Ltd ", status = "Inactive", phone = "+90 555", address = "Izmir", industry = "Retail", email = ""
+            companyName = " Northwind Ltd ",
+            status = "Inactive",
+            phone = "+90 555",
+            address = "Izmir",
+            industry = "Retail",
+            email = ""
         }, Ct));
 
         Assert.Equal(("Northwind Ltd", CustomerStatus.Inactive, "+90 555", "Izmir", "Retail", null, null),
@@ -519,13 +530,22 @@ public sealed class TaskEndpointTests(ApiFixture api) : WorkTestBase(api)
         {
             Dictionary<string, object?> Unchanged() => new()
             {
-                ["title"] = task.Title, ["priority"] = "High", ["assigneeId"] = task.Assignee?.Id, ["dueDate"] = task.DueDate,
-                ["labels"] = task.Labels, ["version"] = task.Version
+                ["title"] = task.Title,
+                ["priority"] = "High",
+                ["assigneeId"] = task.Assignee?.Id,
+                ["dueDate"] = task.DueDate,
+                ["labels"] = task.Labels,
+                ["version"] = task.Version
             };
             var changes = new Dictionary<string, object?>
             {
-                ["title"] = "Changed", ["description"] = "Changed", ["priority"] = "Low", ["startDate"] = Today.AddDays(-1),
-                ["dueDate"] = Today.AddDays(30), ["labels"] = new[] { "changed" }, ["assigneeId"] = team.Admin.Id
+                ["title"] = "Changed",
+                ["description"] = "Changed",
+                ["priority"] = "Low",
+                ["startDate"] = Today.AddDays(-1),
+                ["dueDate"] = Today.AddDays(30),
+                ["labels"] = new[] { "changed" },
+                ["assigneeId"] = team.Admin.Id
             };
             var bodies = changes.Select(c => new Dictionary<string, object?>(Unchanged()) { [c.Key] = c.Value }).ToList();
             bodies.Add(Unchanged()); // Even a request that changes nothing.
@@ -549,8 +569,15 @@ public sealed class TaskEndpointTests(ApiFixture api) : WorkTestBase(api)
 
         var moved = await ReadAsync<TaskDto>(await team.Member.Http.PostAsJsonAsync($"{team.Url}/tasks/{mine.Id}/move", new
         {
-            status = "InProgress", version = mine.Version, title = "Changed", description = "Changed", priority = "Low",
-            dueDate = Today.AddDays(30), assigneeId = team.Admin.Id, labels = new[] { "changed" }, archivedAt = DateTimeOffset.UtcNow
+            status = "InProgress",
+            version = mine.Version,
+            title = "Changed",
+            description = "Changed",
+            priority = "Low",
+            dueDate = Today.AddDays(30),
+            assigneeId = team.Admin.Id,
+            labels = new[] { "changed" },
+            archivedAt = DateTimeOffset.UtcNow
         }, Ct));
 
         Assert.Equal(TaskItemStatus.InProgress, moved.Status);
@@ -569,8 +596,8 @@ public sealed class TaskEndpointTests(ApiFixture api) : WorkTestBase(api)
             await CreateTaskRawAsync(team.Member, team, project.Id, "Created by the member"), HttpStatusCode.Created);
 
         foreach (var task in new[] { others, free })
-        foreach (var status in new[] { "Done", "ToDo" }) // Another column, and only another place in the same one.
-            await AssertProblemAsync(await MoveAsync(team.Member, team, task, status), HttpStatusCode.Forbidden, "forbidden");
+            foreach (var status in new[] { "Done", "ToDo" }) // Another column, and only another place in the same one.
+                await AssertProblemAsync(await MoveAsync(team.Member, team, task, status), HttpStatusCode.Forbidden, "forbidden");
     }
 
     [Fact]

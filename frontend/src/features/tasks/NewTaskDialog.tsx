@@ -36,12 +36,12 @@ export function NewTaskDialog({ project, onClose }: { project: Project; onClose:
         <TaskFields form={form} team={project.team} canAssign={project.can.manage} />
         {project.can.manage ? (
           <SelectField label={t('Status')} value={status} onChange={(e) => setStatus(e.target.value as TaskStatus)}>
-          {statusOrder.map((s) => (
-            <option key={s} value={s}>
-              {t(taskStatuses[s].text)}
-            </option>
-          ))}
-        </SelectField>
+            {statusOrder.map((s) => (
+              <option key={s} value={s}>
+                {t(taskStatuses[s].text)}
+              </option>
+            ))}
+          </SelectField>
         ) : (
           <p className="text-sm text-ink-muted">{t('The task starts unassigned under To Do.')}</p>
         )}

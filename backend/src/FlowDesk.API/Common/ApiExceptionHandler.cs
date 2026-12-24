@@ -56,6 +56,10 @@ internal sealed class ApiExceptionHandler(
             GoneException e => (StatusCodes.Status410Gone, e.Code, e.Message),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "changed_meanwhile",
                 "This was changed by someone else at the same time. Reload and try again."),
+            // PostgreSQL cannot store the NUL character. That is bad input, not a server error.
+            PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire }
+                or DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire } } =>
+                (StatusCodes.Status400BadRequest, "invalid_text", "The text contains characters that cannot be stored."),
             // Something this request refers to was deleted between the check and the write.
             DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } } =>
                 (StatusCodes.Status409Conflict, "changed_meanwhile",

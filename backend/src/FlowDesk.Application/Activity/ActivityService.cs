@@ -48,8 +48,15 @@ public sealed class ActivityService(IAppDbContext db, ITenantContext tenant)
         var page = await entries.OrderByDescending(a => a.OccurredAt).ThenByDescending(a => a.Id)
             .Select(a => new
             {
-                a.Id, a.Action, a.EntityType, a.EntityId, a.Name, a.ProjectId,
-                Actor = new PersonDto(a.ActorId, a.Actor.FullName), a.Changes, a.OccurredAt
+                a.Id,
+                a.Action,
+                a.EntityType,
+                a.EntityId,
+                a.Name,
+                a.ProjectId,
+                Actor = new PersonDto(a.ActorId, a.Actor.FullName),
+                a.Changes,
+                a.OccurredAt
             })
             .ToPageAsync(query, ct);
         return new PagedResult<ActivityDto>(

@@ -17,20 +17,20 @@ public sealed class WorkspaceTests
     {
         (WorkspaceRole, WorkspaceRole)[] allowed = [(Owner, Admin), (Owner, Member), (Admin, Member)];
         foreach (var actor in Enum.GetValues<WorkspaceRole>())
-        foreach (var other in Enum.GetValues<WorkspaceRole>())
-        {
-            Assert.Equal(allowed.Contains((actor, other)), WorkspacePolicy.CanInvite(actor, other));
-            Assert.Equal(allowed.Contains((actor, other)), WorkspacePolicy.CanRemove(actor, other));
-        }
+            foreach (var other in Enum.GetValues<WorkspaceRole>())
+            {
+                Assert.Equal(allowed.Contains((actor, other)), WorkspacePolicy.CanInvite(actor, other));
+                Assert.Equal(allowed.Contains((actor, other)), WorkspacePolicy.CanRemove(actor, other));
+            }
     }
 
     [Fact]
     public void Only_the_owner_changes_roles_and_never_the_owner_role()
     {
         foreach (var actor in Enum.GetValues<WorkspaceRole>())
-        foreach (var from in Enum.GetValues<WorkspaceRole>())
-        foreach (var to in Enum.GetValues<WorkspaceRole>())
-            Assert.Equal(actor == Owner && from != Owner && to != Owner, WorkspacePolicy.CanChangeRole(actor, from, to));
+            foreach (var from in Enum.GetValues<WorkspaceRole>())
+                foreach (var to in Enum.GetValues<WorkspaceRole>())
+                    Assert.Equal(actor == Owner && from != Owner && to != Owner, WorkspacePolicy.CanChangeRole(actor, from, to));
     }
 
     [Fact]

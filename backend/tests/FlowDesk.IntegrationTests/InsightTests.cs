@@ -205,6 +205,18 @@ public sealed class DashboardTests(ApiFixture api) : WorkTestBase(api)
             TestContext.Current.TestOutputHelper!.WriteLine($"{name}: median {times[10]:F0} ms, slowest {times[^1]:F0} ms");
         }
 
+        var project = await NewProjectAsync(team);
+        await using (var db = Api.NewDbContext(team.Id))
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO tasks (id, workspace_id, project_id, title, status, priority, position, created_by_id, created_at, updated_at, labels)
+                SELECT gen_random_uuid(), {team.Id}, {project.Id}, 'Card ' || i, (ARRAY['ToDo','InProgress','Review','Done'])[1 + i % 4],
+                       'Medium', i * 1024, {team.Owner.Id}, now(), now(), ARRAY[]::text[]
+                FROM generate_series(1, 500) i
+                """, Ct);
+        }
+
+        await Measure("Board with 500 cards", $"{team.Url}/projects/{project.Id}/tasks", false);
         await Measure("Dashboard, computed", $"{team.Url}/dashboard?days=90&timeZone=Europe/Istanbul", true);
         await Measure("Dashboard, cached", $"{team.Url}/dashboard?days=90&timeZone=Europe/Istanbul", false);
         await Measure("Activity, first page", $"{team.Url}/activity", false);
@@ -226,7 +238,11 @@ public sealed class AuditTests(ApiFixture api) : WorkTestBase(api)
         var customer = await NewCustomerAsync(team, "Northwind");
         await team.Admin.Http.PutAsJsonAsync($"{team.Url}/customers/{customer.Id}", new
         {
-            companyName = "Northwind", status = "Inactive", email = "private@example.test", phone = "+90 555 000", notes = "Confidential"
+            companyName = "Northwind",
+            status = "Inactive",
+            email = "private@example.test",
+            phone = "+90 555 000",
+            notes = "Confidential"
         }, Ct);
         var project = await NewProjectAsync(team, team.Owner, team.Member);
         await team.Owner.Http.PutAsJsonAsync($"{team.Url}/projects/{project.Id}",

@@ -102,13 +102,13 @@ public sealed class AppDbContext(
             return saved;
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-                                           { SqlState: PostgresErrorCodes.ForeignKeyViolation }
+        { SqlState: PostgresErrorCodes.ForeignKeyViolation }
                                            && ex.Entries.Any(e => e.State == EntityState.Deleted))
         {
             throw new ConflictException("in_use", "This record is still in use and cannot be removed.");
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-                                           { SqlState: PostgresErrorCodes.UniqueViolation })
+        { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // Pre-checks give nicer messages; the index is what actually closes the race.
             throw new ConflictException("duplicate", "A record with the same unique value already exists.");

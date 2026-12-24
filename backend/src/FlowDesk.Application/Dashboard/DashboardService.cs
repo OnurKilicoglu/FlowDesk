@@ -124,7 +124,9 @@ public sealed class DashboardService(IAppDbContext db, ITenantContext tenant, IW
             .Where(p => p.Status == ProjectStatus.Active || p.Status == ProjectStatus.Planned || p.Status == ProjectStatus.OnHold)
             .Select(p => new
             {
-                p.Id, p.Name, p.DueDate,
+                p.Id,
+                p.Name,
+                p.DueDate,
                 Total = db.Tasks.Count(t => t.ProjectId == p.Id && t.ArchivedAt == null),
                 Done = db.Tasks.Count(t => t.ProjectId == p.Id && t.ArchivedAt == null && t.Status == TaskItemStatus.Done),
                 Overdue = db.Tasks.Count(t => t.ProjectId == p.Id && t.ArchivedAt == null
