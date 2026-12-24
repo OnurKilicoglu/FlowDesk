@@ -47,7 +47,7 @@ const project = (): Project => {
 }
 const detail = (x: Task): TaskDetail => ({
   task: x, description: null, createdBy: me, createdAt: me.createdAt, archivedAt: null, team: project().team,
-  comments: [], can: { edit: contribute, assign: contribute && manage, archive: contribute },
+  comments: [], can: { edit: manage, move: manage || (contribute && x.assignee?.id === me.id), comment: contribute, archive: manage },
 })
 
 beforeEach(() => {
@@ -239,30 +239,42 @@ describe('board', () => {
 })
 
 describe('task panel', () => {
-  it('lets a team member edit a task but neither change nor lose its assignee', async () => {
+  it('lets a team member move and comment on their own task but not edit or archive it', async () => {
     role = 'Member'
     manage = false
     tasks = [task('a', 'ToDo', { assignee: { id: 'u1', fullName: 'Ada Demo' } })]
-    let sent: unknown
-    server.use(
-      http.put(`${base}/tasks/a`, async ({ request }) => {
-        sent = await request.json()
-        return HttpResponse.json({ ...tasks[0], title: 'Task a!', version: 2 })
-      }),
-    )
     const actor = open('/w/acme/projects/p1?task=a')
     const panel = within(await screen.findByRole('dialog'))
 
-    expect(await panel.findByLabelText('Assignee')).toBeDisabled()
+    for (const label of ['Title', 'Description', 'Assignee', 'Priority', 'Start date', 'Due date', 'Labels'])
+      expect(await panel.findByLabelText(label)).toBeDisabled()
     expect(panel.getByLabelText('Assignee')).toHaveValue('u1')
-    expect(panel.getByLabelText('Status')).toBeEnabled()
+    for (const name of ['Save', 'Archive']) expect(panel.queryByRole('button', { name })).not.toBeInTheDocument()
     expect(panel.getByLabelText('Add a comment')).toBeEnabled()
-    await actor.type(panel.getByLabelText('Title'), '!')
-    await actor.click(panel.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(sent).toMatchObject({ title: 'Task a!', assigneeId: 'u1' }))
+    await actor.selectOptions(panel.getByLabelText('Status'), 'Review')
+    await waitFor(() => expect(tasks[0]).toMatchObject({ status: 'Review', title: 'Task a' }))
   })
 
-  it('lets a team member create tasks, unassigned', async () => {
+  it("does not offer a team member to move other people's or unassigned tasks", async () => {
+    role = 'Member'
+    manage = false
+    tasks = [
+      task('mine', 'ToDo', { assignee: { id: 'u1', fullName: 'Ada Demo' } }),
+      task('other', 'ToDo', { assignee: { id: 'u2', fullName: 'Bea' } }),
+      task('free'),
+    ]
+    const actor = open('/w/acme/projects/p1')
+    expect(await screen.findByRole('button', { name: 'Move Task mine' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Move Task other' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Move Task free' })).not.toBeInTheDocument()
+
+    await actor.click(screen.getByRole('button', { name: 'Task free' }))
+    const panel = within(screen.getByRole('dialog'))
+    expect(await panel.findByLabelText('Add a comment')).toBeEnabled()
+    expect(panel.queryByLabelText('Status')).not.toBeInTheDocument()
+  })
+
+  it('lets a team member create tasks without assignee or status', async () => {
     role = 'Member'
     manage = false
     let sent: unknown
@@ -275,10 +287,11 @@ describe('task panel', () => {
     const actor = open('/w/acme/projects/p1')
     await actor.click(await screen.findByRole('button', { name: 'New task' }))
     const dialog = within(screen.getByRole('dialog'))
-    expect(dialog.getByLabelText('Assignee')).toBeDisabled()
+    expect(dialog.queryByLabelText('Assignee')).not.toBeInTheDocument()
+    expect(dialog.queryByLabelText('Status')).not.toBeInTheDocument()
     await actor.type(dialog.getByLabelText('Title'), 'Idea')
     await actor.click(dialog.getByRole('button', { name: 'Create task' }))
-    await waitFor(() => expect(sent).toMatchObject({ title: 'Idea', assigneeId: null }))
+    await waitFor(() => expect(sent).toMatchObject({ title: 'Idea', assigneeId: null, status: 'ToDo' }))
   })
 
   it('reports a conflicting edit, keeps the text and can load the latest version', async () => {

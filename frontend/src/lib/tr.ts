@@ -249,7 +249,9 @@ export const tr = {
   Send: 'Gönder',
   'No comments yet.': 'Henüz yorum yok.',
   'Created by {name} on {date}': '{name} oluşturdu, {date}',
-  'Only the project team can change this task.': 'Bu görevi yalnızca proje ekibi değiştirebilir.',
+  'Only an admin, the owner or the project lead can edit this task.':
+    'Bu görevi yalnızca yönetici, sahip veya proje sorumlusu düzenleyebilir.',
+  'The task starts unassigned under To Do.': 'Görev, atanmamış olarak Yapılacak sütununda başlar.',
 
   // Dashboard
   Dashboard: 'Dashboard',
@@ -417,8 +419,9 @@ export const tr = {
   'Choose at most 200 people.': 'En fazla 200 kişi seçin.',
   'This task does not exist.': 'Böyle bir görev yok.',
   'This task is archived. Restore it first.': 'Bu görev arşivlenmiş. Önce geri yükleyin.',
-  'Only an admin, the owner or the project lead can assign tasks.':
-    'Görevleri yalnızca yönetici, sahip veya proje sorumlusu atayabilir.',
+  'You can only move tasks that are assigned to you.': 'Yalnızca size atanmış görevleri taşıyabilirsiniz.',
+  'Your role can only add unassigned tasks to the first column.':
+    'Rolünüz yalnızca ilk sütuna atanmamış görev ekleyebilir.',
   'Choose someone from the project team.': 'Proje ekibinden birini seçin.',
   'The due date cannot be before the start date.': 'Bitiş tarihi başlangıçtan önce olamaz.',
   'Use at most 8 labels of up to 30 characters.': 'En fazla 8 etiket kullanın; her biri en fazla 30 karakter olabilir.',

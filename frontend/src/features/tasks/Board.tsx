@@ -15,7 +15,8 @@ import { CommentCount, DueDate, Labels } from './TaskMeta'
 type Columns = Record<TaskStatus, string[]>
 type Props = {
   tasks: Task[]
-  canMove: boolean
+  /** Mirrors the server's rule, so that only cards it would accept can be picked up. */
+  canMove: (task: Task) => boolean
   onOpen: (id: string) => void
   onMove: (id: string, status: TaskStatus, afterId: string | null) => void
   onMoveDialog: (task: Task) => void
@@ -105,7 +106,7 @@ export function Board({ tasks, canMove, onOpen, onMove, onMoveDialog }: Props) {
                   <SortableCard
                     key={id}
                     task={{ ...task, status }}
-                    canMove={canMove}
+                    canMove={canMove(task)}
                     onOpen={() => onOpen(id)}
                     onMoveDialog={() => onMoveDialog(task)}
                   />

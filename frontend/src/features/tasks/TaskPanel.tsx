@@ -95,7 +95,7 @@ function TaskForm({ detail, reload, onClose }: FormProps) {
 
   return (
     <div className="space-y-4">
-      {can.edit ? (
+      {can.move ? (
         <SelectField label={t('Status')} value={task.status} onChange={(e) => changeStatus(e.target.value as TaskStatus)}>
           {statusOrder.map((s) => (
             <option key={s} value={s}>
@@ -106,8 +106,11 @@ function TaskForm({ detail, reload, onClose }: FormProps) {
       ) : (
         <div className="flex flex-wrap items-center gap-3 text-sm text-ink-muted">
           <Badge {...taskStatuses[task.status]} />
-          {detail.archivedAt ? t('This task is archived. Restore it first.') : t('Only the project team can change this task.')}
+          {detail.archivedAt && t('This task is archived. Restore it first.')}
         </div>
+      )}
+      {!can.edit && !detail.archivedAt && (
+        <p className="text-sm text-ink-muted">{t('Only an admin, the owner or the project lead can edit this task.')}</p>
       )}
       <form noValidate className="space-y-4" onSubmit={save}>
         <FormError message={errors.root?.message} />
@@ -124,7 +127,6 @@ function TaskForm({ detail, reload, onClose }: FormProps) {
         <fieldset disabled={!can.edit} className="space-y-4">
           <TaskFields
             form={form}
-            canAssign={can.assign}
             // Someone who has left the team still shows as the person who finished the task.
             team={
               task.assignee && !detail.team.some((p) => p.id === task.assignee?.id)
@@ -189,7 +191,7 @@ function Comments({ detail }: { detail: TaskDetail }) {
           ))}
         </ul>
       )}
-      {detail.can.edit && (
+      {detail.can.comment && (
         <form
           noValidate
           className="space-y-3"

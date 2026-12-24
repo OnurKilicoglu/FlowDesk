@@ -14,12 +14,16 @@ public static class ProjectPolicy
     /// <summary>Edit the project and its team.</summary>
     public static bool CanManage(WorkspaceRole role, bool isLead) => CanAdminister(role) || isLead;
 
-    /// <summary>Decide who works on a task: assign, reassign and unassign, for others or oneself.</summary>
-    public static bool CanAssignTasks(WorkspaceRole role, bool isLead) => CanManage(role, isLead);
+    /// <summary>
+    /// Change anything about a task: its content, dates, labels, assignee, status and archive state.
+    /// Creating a task or being assigned to it gives no such right.
+    /// </summary>
+    public static bool CanManageTasks(WorkspaceRole role, bool isLead) => CanManage(role, isLead);
 
-    /// <summary>Create, edit, move and comment on tasks, except for who they are assigned to. The lead is always on the team.</summary>
+    /// <summary>Add unassigned tasks to the first column and comment. The lead is always on the team.</summary>
     public static bool CanContribute(WorkspaceRole role, bool isOnTeam) => CanAdminister(role) || isOnTeam;
 
-    public static bool CanArchiveTask(WorkspaceRole role, bool isLead, bool isOnTeam, bool isCreator) =>
-        CanManage(role, isLead) || (isOnTeam && isCreator);
+    /// <summary>Change a task's status and place on the board. Team members do so for their own tasks only.</summary>
+    public static bool CanMoveTask(WorkspaceRole role, bool isLead, bool isOnTeam, bool isAssignee) =>
+        CanManageTasks(role, isLead) || (isOnTeam && isAssignee);
 }

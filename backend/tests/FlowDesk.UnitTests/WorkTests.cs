@@ -18,15 +18,20 @@ public sealed class WorkTests
         Assert.False(ProjectPolicy.CanAdminister(Member));
         Assert.True(ProjectPolicy.CanManage(Member, isLead: true));
         Assert.False(ProjectPolicy.CanManage(Member, isLead: false));
-        Assert.True(ProjectPolicy.CanAssignTasks(Admin, isLead: false));
-        Assert.True(ProjectPolicy.CanAssignTasks(Member, isLead: true));
-        Assert.False(ProjectPolicy.CanAssignTasks(Member, isLead: false));
         Assert.True(ProjectPolicy.CanContribute(Owner, isOnTeam: false));
         Assert.True(ProjectPolicy.CanContribute(Member, isOnTeam: true));
         Assert.False(ProjectPolicy.CanContribute(Member, isOnTeam: false));
-        Assert.True(ProjectPolicy.CanArchiveTask(Member, false, isOnTeam: true, isCreator: true));
-        Assert.False(ProjectPolicy.CanArchiveTask(Member, false, isOnTeam: false, isCreator: true));
-        Assert.False(ProjectPolicy.CanArchiveTask(Member, false, isOnTeam: true, isCreator: false));
+
+        Assert.True(ProjectPolicy.CanManageTasks(Owner, isLead: false));
+        Assert.True(ProjectPolicy.CanManageTasks(Admin, isLead: false));
+        Assert.True(ProjectPolicy.CanManageTasks(Member, isLead: true));
+        Assert.False(ProjectPolicy.CanManageTasks(Member, isLead: false));
+
+        Assert.True(ProjectPolicy.CanMoveTask(Admin, isLead: false, isOnTeam: false, isAssignee: false));
+        Assert.True(ProjectPolicy.CanMoveTask(Member, isLead: true, isOnTeam: true, isAssignee: false));
+        Assert.True(ProjectPolicy.CanMoveTask(Member, isLead: false, isOnTeam: true, isAssignee: true));
+        Assert.False(ProjectPolicy.CanMoveTask(Member, isLead: false, isOnTeam: true, isAssignee: false));
+        Assert.False(ProjectPolicy.CanMoveTask(Member, isLead: false, isOnTeam: false, isAssignee: true));
     }
 
     [Fact]

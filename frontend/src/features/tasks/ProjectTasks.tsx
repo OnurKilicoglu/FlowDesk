@@ -6,6 +6,7 @@ import { SelectField } from '@/components/ui/SelectField'
 import { EmptyState, LoadFailed, RowsSkeleton } from '@/components/ui/States'
 import { ViewToggle } from '@/components/ui/ViewToggle'
 import { priorities, type Project } from '@/features/projects/api'
+import { useSession } from '@/features/auth/session'
 import { useWorkspace } from '@/features/workspaces/WorkspaceRoutes'
 import { t } from '@/lib/i18n'
 import { useStoredChoice } from '@/lib/storedChoice'
@@ -20,6 +21,7 @@ const NOBODY = 'none'
 
 export function ProjectTasks({ project }: { project: Project }) {
   const workspace = useWorkspace()
+  const { user } = useSession()
   const [view, setView] = useStoredChoice('flowdesk.tasks', ['board', 'list'])
   const [archived, setArchived] = useState(false)
   const [assignee, setAssignee] = useState('')
@@ -108,7 +110,7 @@ export function ProjectTasks({ project }: { project: Project }) {
       ) : view === 'board' ? (
         <Board
           tasks={visible}
-          canMove={project.can.contribute}
+          canMove={(task) => project.can.manage || (project.can.contribute && task.assignee?.id === user?.id)}
           onOpen={setOpen}
           onMoveDialog={setMoving}
           onMove={(id, status, afterId) => void moveTask(workspace.id, project.id, id, status, afterId)}

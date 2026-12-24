@@ -74,7 +74,8 @@ public sealed record TaskDto(
 
 public sealed record CommentDto(Guid Id, PersonDto Author, string Body, DateTimeOffset CreatedAt);
 
-public sealed record TaskPermissions(bool Edit, bool Assign, bool Archive);
+/// <summary><c>Edit</c> covers every field including the assignee; <c>Move</c> covers status and position.</summary>
+public sealed record TaskPermissions(bool Edit, bool Move, bool Comment, bool Archive);
 
 public sealed record TaskDetailDto(
     TaskDto Task, string? Description, PersonDto CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset? ArchivedAt,

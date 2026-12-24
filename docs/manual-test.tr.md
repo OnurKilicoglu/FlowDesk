@@ -16,7 +16,7 @@ Demo hesaplar: `owner@`, `admin@`, `mert@`, `selin@flowdesk.test`. Parola `.env`
 - [ ] İki pencerede aynı projeyi aç. `owner@` kart taşıyınca `mert@` penceresinde de taşınıyor.
 - [ ] Aynı sütunda sıra değişikliği, yeni görev ve proje adı değişikliği diğer pencerede görünüyor.
 - [ ] `mert@` bir görev panelini açıkken `owner@` yorum yapınca yorum panelde beliriyor.
-- [ ] `mert@` panelde başlığı değiştirip kaydetmeden, `owner@` aynı görevi kaydedince uyarı çıkıyor ve yazılan metin kaybolmuyor.
+- [ ] `mert@`, sorumlusu olduğu "Online Mağaza" projesinde bir görevin başlığını değiştirip kaydetmeden, `owner@` aynı görevi kaydedince uyarı çıkıyor ve yazılan metin kaybolmuyor.
 - [ ] `docker compose stop api` sonrası "yeniden bağlanılıyor" yazısı çıkıyor; `docker compose start api` ile kendiliğinden düzeliyor.
 
 ### Bildirimler
@@ -64,6 +64,8 @@ Demo hesaplar: `owner@`, `admin@`, `mert@`, `selin@flowdesk.test`. Parola `.env`
 ## Yetkiler (`mert@` veya `selin@` ile)
 - [ ] Müşteriler görünüyor, ekleme ve düzenleme düğmeleri yok.
 - [ ] Ekibinde olmadığın projede görevler salt okunur.
-- [ ] `selin@` ile "Müşteri Portalı" projesinde görev oluşturup taşıyabiliyor ve yorum yapabiliyorsun, ama "Atanan kişi" alanı kapalı.
-- [ ] `mert@` ile sorumlusu olduğu "Online Mağaza" projesinde "Atanan kişi" alanı açık.
+- [ ] `selin@` ile "Müşteri Portalı" projesinde yeni görev penceresinde atanan kişi ve durum sorulmuyor; görev atanmamış olarak Yapılacak sütununda açılıyor.
+- [ ] `selin@` yalnızca kendisine atanmış kartları taşıyabiliyor; diğer kartlarda taşıma düğmesi yok.
+- [ ] `selin@` kendi görevinde bile başlık, açıklama, tarih, öncelik ve etiketleri değiştiremiyor, arşivleyemiyor; yorum yapabiliyor.
+- [ ] `mert@`, sorumlusu olduğu "Online Mağaza" projesinde görevleri düzenleyip atayabiliyor ve arşivleyebiliyor.
 - [ ] Sorumlusu olduğun projeyi düzenleyebiliyorsun, sorumluyu değiştiremiyorsun.

@@ -39,9 +39,10 @@ Workspace'teki herkes tüm müşterileri, projeleri, görevleri ve üyeleri gör
 | Müşteri oluşturma, düzenleme, arşivleme, silme | Evet | Evet | Hayır | Hayır | Hayır |
 | Proje oluşturma, silme, sorumlu seçme | Evet | Evet | Hayır | Hayır | Hayır |
 | Projeyi ve ekibini düzenleme | Evet | Evet | Kendi projesi | Hayır | Hayır |
-| Görev oluşturma, düzenleme, taşıma, yorum | Evet | Evet | Kendi projesi | Ekibinde olduğu projeler | Hayır |
-| Görev atama, yeniden atama, atamayı kaldırma (kendine dahil) | Evet | Evet | Kendi projesi | Hayır | Hayır |
-| Görev arşivleme ve geri yükleme | Evet | Evet | Kendi projesi | Yalnızca kendi oluşturduğu | Hayır |
+| Görev oluşturma | Evet | Evet | Kendi projesi | Ekibinde olduğu projeler, atanmamış ve Yapılacak durumunda | Hayır |
+| Görevin durumunu ve panodaki yerini değiştirme | Evet | Evet | Kendi projesi | Yalnızca kendisine atanmış görevler | Hayır |
+| Görevlere yorum yapma | Evet | Evet | Kendi projesi | Ekibinde olduğu projeler | Hayır |
+| Görev düzenleme, atama, arşivleme, geri yükleme | Evet | Evet | Kendi projesi | Hayır | Hayır |
 | Member davet etme ve çıkarma | Evet | Evet | Hayır | Hayır | Hayır |
 | Admin davet etme ve çıkarma, rol değiştirme | Evet | Hayır | Hayır | Hayır | Hayır |
 | Workspace adını değiştirme, sahipliği devretme | Evet | Hayır | Hayır | Hayır | Hayır |

@@ -463,7 +463,7 @@ public sealed class TaskEndpointTests(ApiFixture api) : WorkTestBase(api)
         var url = $"{team.Url}/tasks/{task.Id}";
 
         var detail = await GetAsync<TaskDetailDto>(team.Member, url);
-        Assert.Equal(new TaskPermissions(false, false, false), detail.Can);
+        Assert.Equal(new TaskPermissions(false, false, false, false), detail.Can);
         HttpResponseMessage[] refused =
         [
             await CreateTaskRawAsync(team.Member, team, project.Id, "x"),
@@ -476,70 +476,147 @@ public sealed class TaskEndpointTests(ApiFixture api) : WorkTestBase(api)
             await AssertProblemAsync(response, HttpStatusCode.Forbidden, "forbidden");
     }
 
-    [Fact]
-    public async Task Team_members_archive_only_what_they_created()
-    {
-        var team = await NewTeamAsync();
-        var project = await NewProjectAsync(team, team.Owner, team.Member);
-        var others = await NewTaskAsync(team, project.Id, "Owner's");
-        var own = await ReadAsync<TaskDto>(await CreateTaskRawAsync(team.Member, team, project.Id, "Mine"), HttpStatusCode.Created);
-
-        await AssertProblemAsync(await team.Member.Http.PostAsync($"{team.Url}/tasks/{others.Id}/archive", null, Ct),
-            HttpStatusCode.Forbidden, "forbidden");
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await team.Member.Http.PostAsync($"{team.Url}/tasks/{own.Id}/archive", null, Ct)).StatusCode);
-    }
-
-    [Fact]
-    public async Task Team_members_cannot_assign_reassign_or_unassign_even_with_direct_requests()
+    /// <summary>A team of an owner, an admin and a member, with one task assigned to the member.</summary>
+    private async Task<(Team Team, ProjectDto Project, TaskDto Mine)> NewMemberTaskAsync()
     {
         var team = await NewTeamAsync();
         var project = await NewProjectAsync(team, team.Owner, team.Member, team.Admin);
-        var mine = await NewTaskAsync(team, project.Id, "Mine", team.Member);
-        var free = await NewTaskAsync(team, project.Id, "Free");
-        Task<HttpResponseMessage> Put(TaskDto task, Account? assignee) =>
-            team.Member.Http.PutAsJsonAsync($"{team.Url}/tasks/{task.Id}", TaskBody(task, task.Title, assignee), Ct);
+        return (team, project, await NewTaskAsync(team, project.Id, "Mine", team.Member, due: Today));
+    }
 
+    [Fact]
+    public async Task Team_members_add_unassigned_tasks_move_their_own_and_comment()
+    {
+        var (team, project, mine) = await NewMemberTaskAsync();
+
+        var created = await ReadAsync<TaskDto>(
+            await CreateTaskRawAsync(team.Member, team, project.Id, "Idea"), HttpStatusCode.Created);
+        Assert.Equal((null, TaskItemStatus.ToDo), (created.Assignee, created.Status));
+
+        var moved = await ReadAsync<TaskDto>(await MoveAsync(team.Member, team, mine, "Review"));
+        Assert.Equal((TaskItemStatus.Review, team.Member.Id), (moved.Status, moved.Assignee!.Id));
+
+        // Comments are open on every task of the project, not only on one's own.
+        foreach (var task in new[] { mine, created })
+            await ReadAsync<CommentDto>(await team.Member.Http.PostAsJsonAsync(
+                $"{team.Url}/tasks/{task.Id}/comments", new { body = "Hi" }, Ct), HttpStatusCode.Created);
+
+        async Task<TaskPermissions> Can(TaskDto t) => (await GetAsync<TaskDetailDto>(team.Member, $"{team.Url}/tasks/{t.Id}")).Can;
+        Assert.Equal(new TaskPermissions(Edit: false, Move: true, Comment: true, Archive: false), await Can(mine));
+        Assert.Equal(new TaskPermissions(Edit: false, Move: false, Comment: true, Archive: false), await Can(created));
+    }
+
+    [Fact]
+    public async Task Team_members_cannot_change_any_field_alone_or_in_combination()
+    {
+        var (team, project, mine) = await NewMemberTaskAsync();
+        var own = await ReadAsync<TaskDto>(
+            await CreateTaskRawAsync(team.Member, team, project.Id, "Created by the member"), HttpStatusCode.Created);
+        var before = await team.Owner.Http.GetStringAsync($"{team.Url}/projects/{project.Id}/tasks", Ct);
+        var history = (await GetAsync<PagedResult<Application.Activity.ActivityDto>>(team.Owner, $"{team.Url}/activity")).Total;
+
+        foreach (var task in new[] { mine, own })
+        {
+            Dictionary<string, object?> Unchanged() => new()
+            {
+                ["title"] = task.Title, ["priority"] = "High", ["assigneeId"] = task.Assignee?.Id, ["dueDate"] = task.DueDate,
+                ["labels"] = task.Labels, ["version"] = task.Version
+            };
+            var changes = new Dictionary<string, object?>
+            {
+                ["title"] = "Changed", ["description"] = "Changed", ["priority"] = "Low", ["startDate"] = Today.AddDays(-1),
+                ["dueDate"] = Today.AddDays(30), ["labels"] = new[] { "changed" }, ["assigneeId"] = team.Admin.Id
+            };
+            var bodies = changes.Select(c => new Dictionary<string, object?>(Unchanged()) { [c.Key] = c.Value }).ToList();
+            bodies.Add(Unchanged()); // Even a request that changes nothing.
+            bodies.Add(new Dictionary<string, object?>(Unchanged()) { ["assigneeId"] = null });
+            // A permitted change next to forbidden ones does not open the door.
+            bodies.Add(new Dictionary<string, object?>(changes) { ["version"] = task.Version, ["status"] = "Review", ["position"] = 1 });
+
+            foreach (var body in bodies)
+                await AssertProblemAsync(await team.Member.Http.PutAsJsonAsync($"{team.Url}/tasks/{task.Id}", body, Ct),
+                    HttpStatusCode.Forbidden, "forbidden");
+        }
+
+        Assert.Equal(before, await team.Owner.Http.GetStringAsync($"{team.Url}/projects/{project.Id}/tasks", Ct));
+        Assert.Equal(history, (await GetAsync<PagedResult<Application.Activity.ActivityDto>>(team.Owner, $"{team.Url}/activity")).Total);
+    }
+
+    [Fact]
+    public async Task Extra_fields_in_a_move_change_nothing_but_status_and_place()
+    {
+        var (team, _, mine) = await NewMemberTaskAsync();
+
+        var moved = await ReadAsync<TaskDto>(await team.Member.Http.PostAsJsonAsync($"{team.Url}/tasks/{mine.Id}/move", new
+        {
+            status = "InProgress", version = mine.Version, title = "Changed", description = "Changed", priority = "Low",
+            dueDate = Today.AddDays(30), assigneeId = team.Admin.Id, labels = new[] { "changed" }, archivedAt = DateTimeOffset.UtcNow
+        }, Ct));
+
+        Assert.Equal(TaskItemStatus.InProgress, moved.Status);
+        Assert.Equal((mine.Title, mine.Priority, mine.DueDate, mine.Assignee), (moved.Title, moved.Priority, moved.DueDate, moved.Assignee));
+        Assert.Equal(mine.Labels, moved.Labels);
+        var detail = await GetAsync<TaskDetailDto>(team.Owner, $"{team.Url}/tasks/{mine.Id}");
+        Assert.Equal((null, null), (detail.Description, detail.ArchivedAt));
+    }
+
+    [Fact]
+    public async Task Team_members_cannot_move_tasks_of_others_or_unassigned_ones()
+    {
+        var (team, project, _) = await NewMemberTaskAsync();
+        var others = await NewTaskAsync(team, project.Id, "Admin's", team.Admin);
+        var free = await ReadAsync<TaskDto>(
+            await CreateTaskRawAsync(team.Member, team, project.Id, "Created by the member"), HttpStatusCode.Created);
+
+        foreach (var task in new[] { others, free })
+        foreach (var status in new[] { "Done", "ToDo" }) // Another column, and only another place in the same one.
+            await AssertProblemAsync(await MoveAsync(team.Member, team, task, status), HttpStatusCode.Forbidden, "forbidden");
+    }
+
+    [Fact]
+    public async Task Team_members_cannot_create_tasks_that_are_assigned_or_under_way()
+    {
+        var (team, project, _) = await NewMemberTaskAsync();
         HttpResponseMessage[] refused =
         [
-            await Put(mine, team.Admin), // to someone else
-            await Put(mine, null), // to nobody
-            await Put(free, team.Member), // to oneself
-            await CreateTaskRawAsync(team.Member, team, project.Id, "New", team.Member),
-            await CreateTaskRawAsync(team.Member, team, project.Id, "New", team.Admin)
+            await CreateTaskRawAsync(team.Member, team, project.Id, "x", team.Member),
+            await CreateTaskRawAsync(team.Member, team, project.Id, "x", team.Admin),
+            await CreateTaskRawAsync(team.Member, team, project.Id, "x", status: "Done"),
+            await CreateTaskRawAsync(team.Member, team, project.Id, "x", team.Member, "InProgress")
         ];
         foreach (var response in refused)
             await AssertProblemAsync(response, HttpStatusCode.Forbidden, "forbidden");
-
-        // Nothing was stored, recorded or announced.
-        var tasks = await GetAsync<List<TaskDto>>(team.Owner, $"{team.Url}/projects/{project.Id}/tasks");
-        Assert.Equal([(mine.Id, team.Member.Id), (free.Id, (Guid?)null)], tasks.Select(t => (t.Id, t.Assignee?.Id)));
-        Assert.Equal([mine.Version, free.Version], tasks.Select(t => t.Version));
-        var history = await team.Owner.Http.GetStringAsync($"{team.Url}/activity?entityType=Task", Ct);
-        Assert.DoesNotContain("task.assigned", history);
-        Assert.Equal(new TaskPermissions(true, false, false),
-            (await GetAsync<TaskDetailDto>(team.Member, $"{team.Url}/tasks/{mine.Id}")).Can);
+        Assert.Equal("Mine", await ColumnAsync(team, project.Id, TaskItemStatus.ToDo));
     }
 
     [Fact]
-    public async Task Team_members_keep_creating_editing_moving_and_commenting()
+    public async Task Team_members_can_neither_archive_restore_nor_delete_even_their_own_tasks()
     {
-        var team = await NewTeamAsync();
-        var project = await NewProjectAsync(team, team.Owner, team.Member, team.Admin);
-        var task = await NewTaskAsync(team, project.Id, "Assigned to the admin", team.Admin);
-        var url = $"{team.Url}/tasks/{task.Id}";
-
-        await ReadAsync<TaskDto>(await CreateTaskRawAsync(team.Member, team, project.Id, "Own"), HttpStatusCode.Created);
-        task = await ReadAsync<TaskDto>(await team.Member.Http.PutAsJsonAsync(url, TaskBody(task, "Edited", team.Admin), Ct));
-        Assert.Equal(("Edited", team.Admin.Id), (task.Title, task.Assignee!.Id));
-        task = await ReadAsync<TaskDto>(await MoveAsync(team.Member, team, task, "Review"));
-        Assert.Equal((TaskItemStatus.Review, team.Admin.Id), (task.Status, task.Assignee!.Id));
-        await ReadAsync<CommentDto>(
-            await team.Member.Http.PostAsJsonAsync($"{url}/comments", new { body = "Done" }, Ct), HttpStatusCode.Created);
+        var (team, project, mine) = await NewMemberTaskAsync();
+        var own = await ReadAsync<TaskDto>(
+            await CreateTaskRawAsync(team.Member, team, project.Id, "Created by the member"), HttpStatusCode.Created);
+        foreach (var task in new[] { mine, own })
+        {
+            var url = $"{team.Url}/tasks/{task.Id}";
+            await AssertProblemAsync(await team.Member.Http.PostAsync($"{url}/archive", null, Ct), HttpStatusCode.Forbidden, "forbidden");
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, (await team.Member.Http.DeleteAsync(url, Ct)).StatusCode);
+            await team.Owner.Http.PostAsync($"{url}/archive", null, Ct);
+            await AssertProblemAsync(await team.Member.Http.PostAsync($"{url}/restore", null, Ct), HttpStatusCode.Forbidden, "forbidden");
+        }
     }
 
     [Fact]
-    public async Task Owner_admin_and_project_lead_can_assign()
+    public async Task Being_unassigned_ends_the_right_to_move_at_once()
+    {
+        var (team, _, mine) = await NewMemberTaskAsync();
+        var reassigned = await ReadAsync<TaskDto>(await team.Owner.Http.PutAsJsonAsync(
+            $"{team.Url}/tasks/{mine.Id}", TaskBody(mine, "Mine", team.Admin), Ct));
+
+        await AssertProblemAsync(await MoveAsync(team.Member, team, reassigned, "Done"), HttpStatusCode.Forbidden, "forbidden");
+    }
+
+    [Fact]
+    public async Task Owner_admin_and_project_lead_manage_tasks_completely()
     {
         var team = await NewTeamAsync();
         var project = await NewProjectAsync(team, team.Member, team.Admin); // Led by someone with the member role.
@@ -547,11 +624,14 @@ public sealed class TaskEndpointTests(ApiFixture api) : WorkTestBase(api)
         foreach (var who in new[] { team.Owner, team.Admin, team.Member })
         {
             var task = await ReadAsync<TaskDto>(
-                await CreateTaskRawAsync(who, team, project.Id, "Task", team.Member), HttpStatusCode.Created);
-            task = await ReadAsync<TaskDto>(await who.Http.PutAsJsonAsync(
-                $"{team.Url}/tasks/{task.Id}", TaskBody(task, "Task", team.Admin), Ct));
-            Assert.Equal(team.Admin.Id, task.Assignee!.Id);
-            Assert.True((await GetAsync<TaskDetailDto>(who, $"{team.Url}/tasks/{task.Id}")).Can.Assign);
+                await CreateTaskRawAsync(who, team, project.Id, "Task", team.Member, "Review"), HttpStatusCode.Created);
+            var url = $"{team.Url}/tasks/{task.Id}";
+            task = await ReadAsync<TaskDto>(await who.Http.PutAsJsonAsync(url, TaskBody(task, "Edited", team.Admin), Ct));
+            Assert.Equal(("Edited", team.Admin.Id), (task.Title, task.Assignee!.Id));
+            await ReadAsync<TaskDto>(await MoveAsync(who, team, task, "Done"));
+            Assert.Equal(new TaskPermissions(true, true, true, true), (await GetAsync<TaskDetailDto>(who, url)).Can);
+            Assert.Equal(HttpStatusCode.NoContent, (await who.Http.PostAsync($"{url}/archive", null, Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await who.Http.PostAsync($"{url}/restore", null, Ct)).StatusCode);
         }
 
         // Leading one project gives no rights in another.
@@ -561,7 +641,7 @@ public sealed class TaskEndpointTests(ApiFixture api) : WorkTestBase(api)
     }
 
     [Fact]
-    public async Task Losing_the_lead_ends_the_right_to_assign_at_once()
+    public async Task Losing_the_lead_ends_the_right_to_manage_tasks_at_once()
     {
         var team = await NewTeamAsync();
         var project = await NewProjectAsync(team, team.Member, team.Admin);

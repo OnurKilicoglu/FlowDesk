@@ -39,9 +39,10 @@ Everyone in a workspace can read all of its customers, projects, tasks and membe
 | Create, edit, archive, delete customers | Yes | Yes | No | No | No |
 | Create and delete projects, choose the lead | Yes | Yes | No | No | No |
 | Edit a project and its team | Yes | Yes | Their project | No | No |
-| Create, edit, move, comment on tasks | Yes | Yes | Their project | Their projects | No |
-| Assign, reassign, unassign tasks, also to oneself | Yes | Yes | Their project | No | No |
-| Archive and restore tasks | Yes | Yes | Their project | Only tasks they created | No |
+| Create tasks | Yes | Yes | Their project | Their projects, unassigned under To Do | No |
+| Change a task's status and place on the board | Yes | Yes | Their project | Only tasks assigned to them | No |
+| Comment on tasks | Yes | Yes | Their project | Their projects | No |
+| Edit, assign, archive and restore tasks | Yes | Yes | Their project | No | No |
 | Invite and remove members | Yes | Yes | No | No | No |
 | Invite and remove admins, change roles | Yes | No | No | No | No |
 | Rename the workspace, transfer ownership | Yes | No | No | No | No |

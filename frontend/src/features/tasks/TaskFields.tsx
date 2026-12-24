@@ -55,32 +55,27 @@ export const toInput = (values: TaskValues): TaskInput => ({
 type Props = {
   form: UseFormReturn<TaskValues>
   team: Person[]
-  /** Who may change the assignee is decided by the server; others see it without being able to edit. */
-  canAssign: boolean
+  /** False hides the assignee when adding a task, because it then starts unassigned. */
+  canAssign?: boolean
 }
 
-export function TaskFields({ form, team, canAssign }: Props) {
+export function TaskFields({ form, team, canAssign = true }: Props) {
   const { errors } = form.formState
   return (
     <>
       <TextField label={t('Title')} error={errors.title?.message} {...form.register('title')} />
       <TextArea label={t('Description')} error={errors.description?.message} {...form.register('description')} />
       <div className="grid gap-4 sm:grid-cols-2">
-        {/* Not registered as disabled: react-hook-form would then submit it as empty. */}
-        <SelectField
-          label={t('Assignee')}
-          error={errors.assigneeId?.message}
-          {...(canAssign
-            ? form.register('assigneeId')
-            : { disabled: true, value: form.getValues('assigneeId'), title: t('Only an admin, the owner or the project lead can assign tasks.') })}
-        >
-          <option value="">{t('Unassigned')}</option>
-          {team.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.fullName}
-            </option>
-          ))}
-        </SelectField>
+        {canAssign && (
+          <SelectField label={t('Assignee')} error={errors.assigneeId?.message} {...form.register('assigneeId')}>
+            <option value="">{t('Unassigned')}</option>
+            {team.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.fullName}
+              </option>
+            ))}
+          </SelectField>
+        )}
         <SelectField label={t('Priority')} {...form.register('priority')}>
           {Object.entries(priorities).map(([value, { text }]) => (
             <option key={value} value={value}>

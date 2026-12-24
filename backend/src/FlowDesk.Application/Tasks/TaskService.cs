@@ -18,6 +18,14 @@ public sealed class TaskService(
 
     private sealed record Access(bool IsLead, bool IsOnTeam);
 
+    private enum TaskAction
+    {
+        Edit,
+        Move,
+        Comment,
+        Archive
+    }
+
     /// <summary>All tasks of a project in board order.</summary>
     public async Task<List<TaskDto>> ListAsync(Guid projectId, bool archived, CancellationToken ct)
     {
@@ -41,8 +49,8 @@ public sealed class TaskService(
         var task = await db.Tasks.AsNoTracking().Include(t => t.CreatedBy)
             .SingleOrDefaultAsync(t => t.Id == id, ct) ?? throw NotFound();
         var access = await LoadAccessAsync(task.ProjectId, ct);
-        var role = tenant.RequireRole();
-        var canEdit = task.ArchivedAt is null && ProjectPolicy.CanContribute(role, access.IsOnTeam);
+        bool May(TaskAction action) => IsAllowed(action, task, access);
+        var isCurrent = task.ArchivedAt is null;
         return new TaskDetailDto(
             await db.Tasks.Where(t => t.Id == id).Select(ToDto).SingleAsync(ct),
             task.Description, new PersonDto(task.CreatedById, task.CreatedBy.FullName), task.CreatedAt, task.ArchivedAt,
@@ -51,18 +59,22 @@ public sealed class TaskService(
             await db.TaskComments.Where(c => c.TaskId == id).OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
                 .Select(c => new CommentDto(c.Id, new PersonDto(c.AuthorId, c.Author.FullName), c.Body, c.CreatedAt))
                 .ToListAsync(ct),
-            new TaskPermissions(canEdit, canEdit && ProjectPolicy.CanAssignTasks(role, access.IsLead), ProjectPolicy.CanArchiveTask(
-                role, access.IsLead, access.IsOnTeam, task.CreatedById == currentUser.Id)));
+            new TaskPermissions(isCurrent && May(TaskAction.Edit), isCurrent && May(TaskAction.Move),
+                isCurrent && May(TaskAction.Comment), May(TaskAction.Archive)));
     }
 
     public async Task<TaskDto> CreateAsync(Guid projectId, CreateTaskRequest request, CancellationToken ct)
     {
-        await RequireContributorAsync(projectId, ct);
-        if (request.AssigneeId is not null)
-            await RequireMayAssignAsync(projectId, request.AssigneeId, ct);
+        var status = request.Status ?? TaskItemStatus.ToDo;
+        var access = await LoadAccessAsync(projectId, ct);
+        if (!ProjectPolicy.CanContribute(tenant.RequireRole(), access.IsOnTeam))
+            throw Forbidden();
+        if ((request.AssigneeId is not null || status != TaskItemStatus.ToDo)
+            && !ProjectPolicy.CanManageTasks(tenant.RequireRole(), access.IsLead))
+            throw new ForbiddenException("forbidden", "Your role can only add unassigned tasks to the first column.");
+        await RequireOnTeamAsync(projectId, request.AssigneeId, ct);
 
         var now = clock.GetUtcNow();
-        var status = request.Status ?? TaskItemStatus.ToDo;
         var task = new TaskItem(tenant.RequireWorkspaceId(), projectId, request.Title, currentUser.Id,
             request.AssigneeId, request.Priority!.Value, request.DueDate, now);
         task.Update(ToDetails(request), now);
@@ -82,10 +94,11 @@ public sealed class TaskService(
 
     public async Task<TaskDto> UpdateAsync(Guid id, UpdateTaskRequest request, CancellationToken ct)
     {
-        var task = await FindForEditAsync(id, ct);
+        // The whole request needs one right, so no mix of fields can slip a change past it.
+        var task = await FindForAsync(TaskAction.Edit, id, ct);
         RequireVersion(task, request.Version!.Value);
         if (request.AssigneeId != task.AssigneeId)
-            await RequireMayAssignAsync(task.ProjectId, request.AssigneeId, ct);
+            await RequireOnTeamAsync(task.ProjectId, request.AssigneeId, ct);
 
         var before = (task.Title, task.Priority, task.StartDate, task.DueDate, task.AssigneeId, task.Description,
             Labels: string.Join(", ", task.Labels));
@@ -123,7 +136,7 @@ public sealed class TaskService(
         await db.InTransactionAsync(async () =>
         {
             await db.LockProjectAsync(projectId, ct);
-            var task = await FindForEditAsync(id, ct);
+            var task = await FindForAsync(TaskAction.Move, id, ct);
             RequireVersion(task, request.Version!.Value);
 
             var status = request.Status!.Value;
@@ -169,10 +182,7 @@ public sealed class TaskService(
     public async Task SetArchivedAsync(Guid id, bool archived, CancellationToken ct)
     {
         var task = await db.Tasks.SingleOrDefaultAsync(t => t.Id == id, ct) ?? throw NotFound();
-        var access = await LoadAccessAsync(task.ProjectId, ct);
-        if (!ProjectPolicy.CanArchiveTask(
-                tenant.RequireRole(), access.IsLead, access.IsOnTeam, task.CreatedById == currentUser.Id))
-            throw Forbidden();
+        await RequireAsync(TaskAction.Archive, task, ct);
 
         if (archived)
             task.Archive(clock.GetUtcNow());
@@ -184,7 +194,7 @@ public sealed class TaskService(
 
     public async Task<CommentDto> AddCommentAsync(Guid id, AddCommentRequest request, CancellationToken ct)
     {
-        var task = await FindForEditAsync(id, ct);
+        var task = await FindForAsync(TaskAction.Comment, id, ct);
         var comment = new TaskComment(task.WorkspaceId, id, currentUser.Id, request.Body, clock.GetUtcNow());
         db.TaskComments.Add(comment);
         Record("task.commented", task);
@@ -214,26 +224,38 @@ public sealed class TaskService(
             .Select(p => new Access(p.OwnerId == currentUser.Id, p.Team.Any(m => m.UserId == currentUser.Id)))
             .SingleOrDefaultAsync(ct) ?? throw ProjectService.NotFound();
 
-    private async Task RequireContributorAsync(Guid projectId, CancellationToken ct)
+    /// <summary>The one place that maps what someone wants to do with a task to the policy.</summary>
+    private bool IsAllowed(TaskAction action, TaskItem task, Access access)
     {
-        if (!ProjectPolicy.CanContribute(tenant.RequireRole(), (await LoadAccessAsync(projectId, ct)).IsOnTeam))
-            throw Forbidden();
+        var role = tenant.RequireRole();
+        return action switch
+        {
+            TaskAction.Comment => ProjectPolicy.CanContribute(role, access.IsOnTeam),
+            TaskAction.Move => ProjectPolicy.CanMoveTask(
+                role, access.IsLead, access.IsOnTeam, task.AssigneeId == currentUser.Id),
+            _ => ProjectPolicy.CanManageTasks(role, access.IsLead)
+        };
     }
 
-    private async Task<TaskItem> FindForEditAsync(Guid id, CancellationToken ct)
+    private async Task RequireAsync(TaskAction action, TaskItem task, CancellationToken ct)
+    {
+        if (!IsAllowed(action, task, await LoadAccessAsync(task.ProjectId, ct)))
+            throw action == TaskAction.Move
+                ? new ForbiddenException("forbidden", "You can only move tasks that are assigned to you.")
+                : Forbidden();
+    }
+
+    private async Task<TaskItem> FindForAsync(TaskAction action, Guid id, CancellationToken ct)
     {
         var task = await db.Tasks.SingleOrDefaultAsync(t => t.Id == id, ct) ?? throw NotFound();
-        await RequireContributorAsync(task.ProjectId, ct);
+        await RequireAsync(action, task, ct);
         if (task.ArchivedAt is not null)
             throw new ConflictException("task_archived", "This task is archived. Restore it first.");
         return task;
     }
 
-    /// <summary>The caller must be allowed to assign, and the new assignee must be on the team.</summary>
-    private async Task RequireMayAssignAsync(Guid projectId, Guid? assigneeId, CancellationToken ct)
+    private async Task RequireOnTeamAsync(Guid projectId, Guid? assigneeId, CancellationToken ct)
     {
-        if (!ProjectPolicy.CanAssignTasks(tenant.RequireRole(), (await LoadAccessAsync(projectId, ct)).IsLead))
-            throw new ForbiddenException("forbidden", "Only an admin, the owner or the project lead can assign tasks.");
         if (assigneeId is not null
             && !await db.ProjectMembers.AnyAsync(m => m.ProjectId == projectId && m.UserId == assigneeId, ct))
             throw FieldError.For(nameof(ITaskFields.AssigneeId), "Choose someone from the project team.");
