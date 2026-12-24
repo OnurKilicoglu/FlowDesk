@@ -95,7 +95,7 @@ function Totals({ data }: { data: Dashboard }) {
       label: t('Completed projects'),
       value: data.completedProjects,
       to: 'projects?status=Completed',
-      note: t('{rate}% of all projects', { rate: data.projectCompletionRate }),
+      note: t('Completion rate: {rate}%', { rate: data.projectCompletionRate }),
     },
     {
       label: t('Tasks'),
@@ -108,7 +108,7 @@ function Totals({ data }: { data: Dashboard }) {
   return (
     <ul aria-label={t('Totals')} className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
       {tiles.map((tile) => (
-        <li key={tile.label} className="relative rounded-xl border border-line bg-surface p-5 hover:border-field">
+        <li key={tile.label} className="relative rounded-xl border border-line bg-surface p-5 last:col-span-2 hover:border-field md:last:col-span-1">
           <Link to={`/w/${slug}/${tile.to}`} className="text-sm text-ink-muted after:absolute after:inset-0">
             {tile.label}
           </Link>

@@ -262,7 +262,7 @@ export const tr = {
   '{count} days': '{count} gün',
   'Active projects': 'Aktif projeler',
   'Completed projects': 'Tamamlanan projeler',
-  '{rate}% of all projects': 'Tüm projelerin %{rate} kadarı',
+  'Completion rate: {rate}%': 'Tamamlanma oranı: %{rate}',
   '{count} completed': '{count} tanesi tamamlandı',
   'Overdue tasks': 'Geciken görevler',
   'Completed tasks': 'Tamamlanan görevler',

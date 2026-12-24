@@ -53,7 +53,7 @@ describe('dashboard', () => {
 
     const totals = within(await screen.findByRole('list', { name: 'Totals' }))
     expect(totals.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Customers12', 'Active projects3', 'Completed projects125% of all projects', 'Tasks4022 completed', 'Overdue tasks4',
+      'Customers12', 'Active projects3', 'Completed projects1Completion rate: 25%', 'Tasks4022 completed', 'Overdue tasks4',
     ])
     expect(screen.getByRole('img', { name: 'Completed tasks per day. Highest: 6 on Jan 31' })).toBeInTheDocument()
     expect(screen.getByText('completed, 5 in the 30 days before. 11 new tasks were added.')).toBeInTheDocument()

@@ -1,36 +1,137 @@
 # FlowDesk
 
+[![CI](https://github.com/OnurKilicoglu/FlowDesk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/OnurKilicoglu/FlowDesk/actions/workflows/ci.yml)
+
 [Türkçe](README.tr.md)
 
-A multi-tenant B2B workspace for customers, projects and tasks, built with ASP.NET Core 10, React and PostgreSQL.
+FlowDesk is a multi-tenant B2B application in which small and medium-sized companies manage their customers, projects, tasks and team. It is a portfolio project built with ASP.NET Core 10, React and PostgreSQL.
 
-**Status: stage 4 of 5.** Accounts, workspaces, roles, customers, projects, Kanban tasks, dashboard, live updates, notifications and activity history work, in English and Turkish. Everything marked "planned" below does not exist yet.
+![Dashboard](docs/screenshots/en/dashboard.png)
 
-| Stage | Scope | State |
-|---|---|---|
-| 1 | Architecture, data model, Docker, authentication, account page | Done |
-| 2 | Workspaces, tenant resolution, roles, invitations | Done |
-| 3 | Customers, projects, Kanban tasks, English and Turkish | Done |
-| 4 | Dashboard, live updates, notifications, audit log | Done |
-| 5 | Demo data, screenshots, security review | Planned |
+| Kanban board | Projects |
+|---|---|
+| ![Kanban board](docs/screenshots/en/board.png) | ![Projects](docs/screenshots/en/projects.png) |
+| **Customers** | **Activity history** |
+| ![Customers](docs/screenshots/en/customers.png) | ![Activity history](docs/screenshots/en/activity.png) |
+| **Notifications** | **Dark theme** |
+| ![Notifications](docs/screenshots/en/notifications.png) | ![Dark theme](docs/screenshots/en/dark.png) |
+
+<p>
+  <img src="docs/screenshots/en/login.png" alt="Sign-in page" width="66%">
+  <img src="docs/screenshots/en/mobile.png" alt="Dashboard on a phone" width="19%">
+</p>
+
+The screenshots come from the running application with its demo data, whose names are fictional and Turkish.
+
+## The problem
+
+Many smaller companies keep customers in a spreadsheet, tasks in a chat and deadlines in someone's head. Nobody sees which project is late, who has too much to do, or who changed what. FlowDesk keeps these in one place. Several companies share one installation without being able to see each other's data.
+
+## Features
+
+- **Workspaces:** one user can belong to several, with the role owner, admin or member in each. New members join through single-use links that expire.
+- **Customers:** searching, filtering, sorting, notes and archiving. A customer with projects cannot be deleted.
+- **Projects:** team, lead, priority and dates. Progress is computed from the tasks.
+- **Tasks:** Kanban board with drag and drop, list view, comments, labels and a personal task page.
+- **Live updates:** changes by others appear without reloading. Conflicting edits are detected instead of overwritten.
+- **Dashboard:** completed tasks over 7, 30 or 90 days, distributions, workload, deadlines and late projects.
+- **Notifications and activity history:** both are stored in the same transaction as the change they describe. The history cannot be edited.
+- **Interface:** English and Turkish, light and dark theme, usable on a phone and with the keyboard.
+
+## Technology
+
+| Area | Used |
+|---|---|
+| Backend | C#, ASP.NET Core 10 (LTS), Entity Framework Core 10, FluentValidation, Serilog |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Hook Form, dnd-kit |
+| Data | PostgreSQL 17, Redis 7 |
+| Live updates | SignalR |
+| Security | JWT access tokens, rotating refresh tokens in an HttpOnly cookie, PBKDF2 password hashes |
+| Tests | xUnit v3, Testcontainers, Vitest, Testing Library, MSW |
+| Delivery | Docker Compose, nginx, GitHub Actions |
+
+## Architecture
+
+FlowDesk is a modular monolith. Dependencies point inward, and a test checks that they do.
+
+```mermaid
+flowchart LR
+    Browser["React app"] -->|"REST and WebSocket"| Nginx["nginx"]
+    Nginx --> API
+    subgraph API["ASP.NET Core API"]
+        direction TB
+        Web["API: HTTP, SignalR, rate limits"] --> App["Application: use cases"]
+        App --> Domain["Domain: entities and rules"]
+        Infra["Infrastructure: EF Core, JWT, Redis"] --> App
+    end
+    Infra --> PG[("PostgreSQL")]
+    Infra --> Redis[("Redis")]
+```
+
+### Multi-tenancy
+
+All companies share one database schema. Four independent mechanisms keep them apart:
+
+1. **Entry:** the workspace id in a URL proves nothing. Every request looks up the caller's membership in the database, so removing someone takes effect at once.
+2. **Reads:** a global query filter limits every tenant-owned entity to the current workspace. Without a workspace, queries return nothing.
+3. **Writes:** saving a row of another workspace throws.
+4. **Database:** foreign keys between tenant tables include the workspace id. PostgreSQL rejects a project that points at another company's customer, even if the code were wrong.
+
+### Data model
+
+```mermaid
+erDiagram
+    USER ||--o{ WORKSPACE_MEMBER : "belongs through"
+    WORKSPACE ||--|{ WORKSPACE_MEMBER : has
+    WORKSPACE ||--o{ WORKSPACE_INVITATION : offers
+    WORKSPACE ||--o{ CUSTOMER : owns
+    WORKSPACE ||--o{ PROJECT : owns
+    WORKSPACE ||--o{ AUDIT_LOG : records
+    CUSTOMER |o--o{ PROJECT : orders
+    PROJECT ||--o{ PROJECT_MEMBER : has
+    WORKSPACE_MEMBER ||--o{ PROJECT_MEMBER : "joins as"
+    PROJECT ||--o{ TASK : contains
+    WORKSPACE_MEMBER |o--o{ TASK : "is assigned"
+    TASK ||--o{ TASK_COMMENT : has
+    USER ||--o{ NOTIFICATION : receives
+    USER ||--o{ REFRESH_TOKEN : "signs in with"
+```
+
+[docs/architecture.md](docs/architecture.md) explains the decisions in detail: authentication, board ordering, live updates, caching, the audit log and measured performance.
 
 ## Run it
 
 You need Docker.
 
-1. Copy `.env.example` to `.env` and fill in the two empty values. The file shows how to generate them.
-2. Run `docker compose up --build`.
-3. Open http://localhost:8081 and create an account.
+1. Clone the repository and copy `.env.example` to `.env`.
+2. Fill in `POSTGRES_PASSWORD` and `JWT_SIGNING_KEY`. The file shows how to generate them.
+3. For sample data, also set `DEMO_PASSWORD` to at least 10 characters.
+4. Run `docker compose up --build`.
 
-Swagger UI is at http://localhost:5080/swagger. Database migrations run when the API starts.
+| | Address |
+|---|---|
+| Application | http://localhost:8081 |
+| Swagger UI | http://localhost:5080/swagger |
+| Health check | http://localhost:5080/health/ready |
 
-### Demo workspace
+Migrations run when the API starts.
 
-Set `DEMO_PASSWORD` in `.env` (with `APP_ENVIRONMENT=Development`) before starting. The API then creates a separate workspace with 5 customers, 8 projects and 20 tasks. Existing workspaces are not touched. Sign in with that password as `owner@flowdesk.test`, `admin@flowdesk.test`, `mert@flowdesk.test` or `selin@flowdesk.test`; the last two are members.
+### Demo
+
+With `DEMO_PASSWORD` set and `APP_ENVIRONMENT=Development`, the API creates a separate workspace with 5 customers, 8 projects and 20 tasks. Sign in with that password:
+
+| Account | Role | Worth trying |
+|---|---|---|
+| `owner@flowdesk.test` | Owner | Everything, including settings and member history |
+| `admin@flowdesk.test` | Admin | Managing customers, projects and members |
+| `mert@flowdesk.test` | Member | Leads the project "Online Mağaza" and can manage its tasks |
+| `selin@flowdesk.test` | Member | Leads two other projects; elsewhere moves only their own tasks |
+
+To see live updates, open the same project as two users, one of them in a private window.
 
 ## Roles
 
-Everyone in a workspace can read all of its customers, projects, tasks and members. What they can change:
+Everyone in a workspace can read its customers, projects, tasks and members. What they can change:
 
 | | Owner | Admin | Project lead (member) | Team member | Other member |
 |---|---|---|---|---|---|
@@ -47,7 +148,7 @@ Everyone in a workspace can read all of its customers, projects, tasks and membe
 | Invite and remove admins, change roles | Yes | No | No | No | No |
 | Rename the workspace, transfer ownership | Yes | No | No | No | No |
 
-A workspace always has exactly one owner, who can leave only after transferring it. Tasks can be assigned only to people on the project team. To try roles with two people, invite an email address, copy the link and open it in a private window. FlowDesk sends no email.
+A workspace always has exactly one owner, who can leave only after transferring it. Tasks can be assigned only to people on the project team.
 
 ## Develop
 
@@ -74,7 +175,7 @@ To add a migration after changing the model, run this from `backend`:
 dotnet ef migrations add <Name> -p src/FlowDesk.Infrastructure -s src/FlowDesk.API -o Persistence/Migrations
 ```
 
-## Test
+## Tests
 
 ```bash
 cd backend
@@ -87,11 +188,15 @@ npm test
 npm run build
 ```
 
-Integration tests run the real API against throwaway PostgreSQL and Redis containers.
+Results on 25 December 2026, all passing:
 
-## Documentation
+| Suite | Tests |
+|---|---|
+| Unit | 48 |
+| Integration, against real PostgreSQL and Redis containers and a real SignalR client | 133 |
+| Frontend | 55 |
 
-[Architecture](docs/architecture.md) covers the system diagram, ER diagram, authentication flow, tenant isolation, live updates, dashboard rules, measured performance and the reasons behind them. The [manual test checklist](docs/manual-test.tr.md) is in Turkish.
+GitHub Actions runs the same suites for every push to `main` and every pull request, then builds the images and starts the whole stack.
 
 ## Known limits
 
@@ -108,6 +213,23 @@ Integration tests run the real API against throwaway PostgreSQL and Redis contai
 - Workspaces cannot be deleted yet.
 - Migrating at startup suits a single API instance. Run migrations as a separate deployment step when scaling out.
 - TLS is expected to end at a proxy in front of the containers.
+
+## Roadmap
+
+These would come next. None of them exists yet.
+
+- Email delivery for verification, password reset and invitations.
+- SignalR backplane, so that several API instances can run side by side.
+- A trigram index for searching large activity histories.
+- Deleting workspaces and exporting their data.
+- File attachments on tasks.
+
+## More
+
+- [Architecture](docs/architecture.md)
+- [Interview guide](docs/interview-guide.tr.md) (Turkish): questions and answers about the design
+- [Manual test checklist](docs/manual-test.tr.md) (Turkish)
+- [Contributing](CONTRIBUTING.md)
 
 ## License
 
