@@ -65,8 +65,8 @@ describe('dashboard', () => {
   it('reads single values with the arrow keys', async () => {
     server.use(http.get(`${base}/dashboard`, () => HttpResponse.json(full)))
     const actor = open('/w/acme/dashboard')
-    act(() => screen.queryByRole('img')?.focus())
-    ;(await screen.findByRole('img')).focus()
+    const chart = await screen.findByRole('img', { name: /^Completed tasks/ })
+    act(() => chart.focus())
     await actor.keyboard('{ArrowRight}')
     expect(screen.getAllByRole('status').some((s) => s.textContent === '6 Jan 31')).toBe(true)
     await actor.keyboard('{ArrowLeft}')
@@ -119,7 +119,8 @@ describe('activity history', () => {
     expect(await screen.findByRole('link', { name: 'moved the task Draft' })).toHaveAttribute('href', '/w/acme/projects/p1?task=t1')
     expect(screen.getByText('Status: To Do → Done')).toBeInTheDocument()
     expect(screen.getByText('Email', { selector: 'li' })).toBeInTheDocument()
-    await actor.click(screen.getByRole('button', { name: 'Türkçe' }))
+    await actor.click(screen.getByRole('button', { name: 'Language' }))
+    await actor.click(screen.getByRole('menuitemradio', { name: 'Türkçe' }))
     expect(await screen.findByText('Durum: Yapılacak → Tamamlandı')).toBeInTheDocument()
   })
 

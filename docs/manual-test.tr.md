@@ -33,7 +33,9 @@ Demo hesaplar: `owner@`, `admin@`, `mert@`, `selin@flowdesk.test`. Parola `.env`
 ## Genel
 - [ ] Kendi hesabınla giriş yapınca eski workspace'lerin ve üyelerin duruyor.
 - [ ] Sol menüde Dashboard, Müşteriler, Projeler, Görevlerim, Üyeler, Aktivite geçmişi, Ayarlar (yalnızca Owner) ve Hesap var.
-- [ ] Dil düğmesi tüm arayüzü değiştiriyor ve sayfa yenilenince hatırlanıyor.
+- [ ] Sağ üstte bildirim, tema, dil ve profil kontrolleri var; sol menüde yalnızca workspace seçimi ve sayfalar bulunuyor.
+- [ ] Dil (dünya ikonu) ve tema (güneş/ay) seçimi sayfa yenilenince ve çıkıştan sonra hatırlanıyor.
+- [ ] Üstteki menüler yalnızca klavyeyle de kullanılabiliyor (Enter, ok tuşları, Esc).
 - [ ] Koyu ve açık tema ile dar ekran görünümü düzgün.
 
 ## Müşteriler (owner ile)

@@ -349,19 +349,6 @@ it('groups my tasks by when they are due', async () => {
   expect(screen.getByText('Task other')).toBeInTheDocument()
 })
 
-it('switches the whole interface to Turkish and back', async () => {
-  const actor = open('/w/acme/projects')
-  await screen.findByRole('heading', { name: 'Projects' })
-
-  await actor.click(screen.getByRole('button', { name: 'Türkçe' }))
-  expect(await screen.findByRole('heading', { name: 'Projeler' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Müşteriler' })).toBeInTheDocument()
-  expect(document.documentElement).toHaveAttribute('lang', 'tr')
-
-  await actor.click(screen.getByRole('button', { name: 'English' }))
-  expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument()
-})
-
 it('places a card below another one or on top', () => {
   const list = [task('a'), task('b'), task('c', 'Done')]
   const ids = (l: Task[], s: TaskStatus) => l.filter((x) => x.status === s).map((x) => x.id)

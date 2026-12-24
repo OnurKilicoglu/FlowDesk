@@ -1,7 +1,8 @@
 import { Check, ChevronsUpDown, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { Workspace } from './api'
+import { useDismiss } from '@/lib/dismiss'
 import { t } from '@/lib/i18n'
 
 export function WorkspaceSwitcher({ current, workspaces }: { current?: Workspace; workspaces: Workspace[] }) {
@@ -9,23 +10,7 @@ export function WorkspaceSwitcher({ current, workspaces }: { current?: Workspace
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      setOpen(false)
-      button.current?.focus()
-    }
-    document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  useDismiss(open, () => setOpen(false), root, button)
 
   const row = 'flex min-h-11 items-center gap-2 rounded-md px-3 text-sm hover:bg-canvas'
   return (

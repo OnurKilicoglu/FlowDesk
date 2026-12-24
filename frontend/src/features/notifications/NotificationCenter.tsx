@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
+import { iconButton } from '@/components/ui/Menu'
 import { Pagination } from '@/components/ui/Pagination'
 import { LoadFailed, RowsSkeleton } from '@/components/ui/States'
 import { toast } from '@/components/ui/toast'
@@ -20,7 +21,8 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="relative cursor-pointer rounded-lg p-2.5 text-[#c3cfe6] hover:bg-white/8 hover:text-white"
+        title={t('Notifications')}
+        className={`${iconButton} relative`}
       >
         <Bell aria-hidden className="size-5" />
         <span aria-live="polite" className="sr-only">
@@ -29,7 +31,7 @@ export function NotificationBell() {
         {count > 0 && (
           <span
             aria-hidden
-            className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-[#2dd4bf] px-1 text-center text-xs leading-5 font-semibold text-[#06251f] tabular-nums"
+            className="absolute top-0 right-0 min-w-4.5 rounded-full bg-accent px-1 text-center text-[0.6875rem] leading-4.5 font-semibold text-on-accent tabular-nums"
           >
             {count > 99 ? '99+' : count}
           </span>

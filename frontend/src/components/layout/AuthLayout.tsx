@@ -1,15 +1,12 @@
 import { Outlet } from 'react-router'
-import { LanguageButton } from './LanguageButton'
 import { Logo } from './Logo'
+import { LanguageMenu, ThemeToggle } from './Preferences'
 
 export function AuthLayout() {
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[5fr_7fr] lg:grid-rows-1">
+    <div className="relative grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[5fr_7fr] lg:grid-rows-1">
       <header className="relative overflow-hidden bg-sidebar p-6 lg:p-10">
-        <div className="on-navy relative z-[1] flex items-center justify-between">
-          <Logo />
-          <LanguageButton className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium text-[#c3cfe6] hover:bg-white/8 hover:text-white" />
-        </div>
+        <Logo />
         <svg
           viewBox="0 0 300 300"
           aria-hidden
@@ -30,6 +27,11 @@ export function AuthLayout() {
           <rect x="110" y="60" width="66" height="54" rx="8" fill="#2dd4bf" />
         </svg>
       </header>
+      {/* Over the navy header on small screens, over the page on large ones. */}
+      <div className="absolute top-4 right-4 z-10 flex gap-1 text-[#c3cfe6] lg:text-ink-muted">
+        <ThemeToggle />
+        <LanguageMenu />
+      </div>
       <main className="mx-auto w-full max-w-md self-start px-6 py-12 lg:self-center">
         <Outlet />
       </main>

@@ -107,7 +107,8 @@ it('signs out', async () => {
   setAuthenticated(session())
   const actor = open('/account')
 
-  await actor.click(screen.getByRole('button', { name: 'Sign out' }))
+  await actor.click(screen.getByRole('button', { name: 'Profile menu, Ada Demo' }))
+  await actor.click(screen.getByRole('menuitem', { name: 'Sign out' }))
 
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
 })
