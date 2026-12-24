@@ -9,6 +9,9 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
+    // Not Vite's default 5173: another project's service worker on that origin would answer instead.
+    port: 5180,
+    strictPort: true,
     // Same origin in development as in production, so the refresh cookie behaves identically.
     proxy: { '/api': 'http://localhost:5080' },
   },

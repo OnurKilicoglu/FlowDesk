@@ -43,16 +43,14 @@ Bir workspace'in her zaman tam olarak bir Owner'ı vardır. İki kişiyle deneme
 
 ```bash
 docker compose up -d postgres redis
+docker compose stop api web        # tüm sistem çalışıyorsa 5080 portunu boşaltır
+node scripts/dev-secrets.mjs       # değerleri .env'den alır, bir kez yeterli
 
-# API: http://localhost:5080. Parola, .env dosyanızdaki değerdir.
+# API: http://localhost:5080
 cd backend/src/FlowDesk.API
-dotnet user-secrets set "ConnectionStrings:Database" "Host=localhost;Port=5433;Database=flowdesk;Username=flowdesk;Password=<POSTGRES_PASSWORD>"
-dotnet user-secrets set "ConnectionStrings:Redis" "127.0.0.1:6380"
-dotnet user-secrets set "Jwt:SigningKey" "<en az 32 rastgele karakter>"
-dotnet user-secrets set "Database:MigrateOnStartup" "true"
 dotnet run
 
-# Web: http://localhost:5173, ikinci terminalde
+# Web: http://localhost:5180, ikinci terminalde
 cd frontend
 npm install
 npm run dev

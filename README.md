@@ -43,16 +43,14 @@ You need the .NET 10 SDK, Node.js 24 or later, and Docker.
 
 ```bash
 docker compose up -d postgres redis
+docker compose stop api web        # frees port 5080 if the full stack is running
+node scripts/dev-secrets.mjs       # copies the values from .env, needed once
 
-# API on http://localhost:5080. Use the password from your .env file.
+# API on http://localhost:5080
 cd backend/src/FlowDesk.API
-dotnet user-secrets set "ConnectionStrings:Database" "Host=localhost;Port=5433;Database=flowdesk;Username=flowdesk;Password=<POSTGRES_PASSWORD>"
-dotnet user-secrets set "ConnectionStrings:Redis" "127.0.0.1:6380"
-dotnet user-secrets set "Jwt:SigningKey" "<at least 32 random characters>"
-dotnet user-secrets set "Database:MigrateOnStartup" "true"
 dotnet run
 
-# Web app on http://localhost:5173, in a second terminal
+# Web app on http://localhost:5180, in a second terminal
 cd frontend
 npm install
 npm run dev
