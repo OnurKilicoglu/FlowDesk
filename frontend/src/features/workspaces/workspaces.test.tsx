@@ -56,7 +56,7 @@ describe('entering a workspace', () => {
     await actor.type(await screen.findByLabelText('Workspace name'), 'Fresh')
     await actor.click(screen.getByRole('button', { name: 'Create workspace' }))
 
-    expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /current: Fresh/ })).toBeInTheDocument()
   })
 
@@ -183,7 +183,7 @@ describe('invitations', () => {
     await actor.type(screen.getByLabelText('Password'), 'long-enough-pw{Enter}')
     await actor.click(await screen.findByRole('button', { name: 'Join workspace' }))
 
-    expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
   })
 
   it('explains a used link and a wrong account', async () => {

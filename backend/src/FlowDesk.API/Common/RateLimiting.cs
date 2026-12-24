@@ -15,7 +15,7 @@ internal sealed class RateLimitOptions
     public int CredentialsPerMinute { get; init; } = 20;
 
     /// <summary>Requests per minute and user (or address when anonymous) across the API.</summary>
-    public int GlobalPerMinute { get; init; } = 300;
+    public int GlobalPerMinute { get; init; } = 600;
 }
 
 internal static class RateLimiting

@@ -80,6 +80,7 @@ internal sealed class TaskItemConfiguration : IEntityTypeConfiguration<TaskItem>
         builder.HasIndex(t => new { t.WorkspaceId, t.ProjectId, t.Status, t.Position });
         builder.HasIndex(t => new { t.WorkspaceId, t.AssigneeId, t.Status });
         builder.HasIndex(t => new { t.WorkspaceId, t.DueDate }).HasFilter("completed_at IS NULL");
+        builder.HasIndex(t => new { t.WorkspaceId, t.CompletedAt }).HasFilter("completed_at IS NOT NULL");
         builder.HasOne(t => t.Project).WithMany()
             .HasForeignKey(t => new { t.WorkspaceId, t.ProjectId })
             .HasPrincipalKey(p => new { p.WorkspaceId, p.Id }).OnDelete(DeleteBehavior.Cascade);
@@ -109,11 +110,22 @@ internal sealed class NotificationConfiguration : IEntityTypeConfiguration<Notif
 {
     public void Configure(EntityTypeBuilder<Notification> builder)
     {
-        builder.Property(n => n.Message).HasMaxLength(Notification.MessageMaxLength);
-        builder.HasIndex(n => new { n.WorkspaceId, n.RecipientId, n.CreatedAt });
+        builder.Property(n => n.Subject).HasMaxLength(Notification.SubjectMaxLength);
+        builder.Property(n => n.Detail).HasMaxLength(Notification.DetailMaxLength);
+        builder.Property(n => n.DedupKey).HasMaxLength(Notification.DedupKeyMaxLength);
+        builder.HasIndex(n => new { n.RecipientId, n.CreatedAt });
+        // One unread notification per kind and task; repeats are merged into it.
+        builder.HasIndex(n => new { n.RecipientId, n.Type, n.TaskId }).IsUnique()
+            .HasFilter("read_at IS NULL AND dedup_key IS NULL").HasDatabaseName("ix_notifications_single_unread");
+        builder.HasIndex(n => new { n.RecipientId, n.DedupKey }).IsUnique()
+            .HasFilter("dedup_key IS NOT NULL").HasDatabaseName("ix_notifications_dedup_key");
+        builder.HasOne(n => n.Workspace).WithMany()
+            .HasForeignKey(n => n.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+        // The user rather than the membership: someone invited is not a member yet.
         builder.HasOne(n => n.Recipient).WithMany()
-            .HasForeignKey(n => new { n.WorkspaceId, n.RecipientId })
-            .HasPrincipalKey(m => new { m.WorkspaceId, m.UserId }).OnDelete(DeleteBehavior.Cascade);
+            .HasForeignKey(n => n.RecipientId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(n => n.Actor).WithMany()
+            .HasForeignKey(n => n.ActorId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(n => n.Task).WithMany()
             .HasForeignKey(n => new { n.WorkspaceId, n.TaskId })
             .HasPrincipalKey(t => new { t.WorkspaceId, t.Id }).OnDelete(DeleteBehavior.Cascade);
@@ -124,10 +136,12 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
 {
     public void Configure(EntityTypeBuilder<AuditLog> builder)
     {
+        // A trigger in the migration rejects updates and deletes.
         builder.Property(a => a.Action).HasMaxLength(AuditLog.ActionMaxLength);
-        builder.Property(a => a.EntityType).HasMaxLength(AuditLog.EntityTypeMaxLength);
+        builder.Property(a => a.Name).HasMaxLength(AuditLog.NameMaxLength);
+        builder.Property(a => a.Changes).HasColumnType("jsonb");
         builder.HasIndex(a => new { a.WorkspaceId, a.OccurredAt });
-        builder.HasIndex(a => new { a.WorkspaceId, a.EntityType, a.EntityId });
+        builder.HasIndex(a => new { a.WorkspaceId, a.EntityId, a.OccurredAt });
         builder.HasOne<Workspace>().WithMany().HasForeignKey(a => a.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(a => a.Actor).WithMany().HasForeignKey(a => a.ActorId).OnDelete(DeleteBehavior.Restrict);
     }

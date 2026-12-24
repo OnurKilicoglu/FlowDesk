@@ -12,6 +12,12 @@ export function formatDay(day: string) {
   return format(new Date(year, month - 1, date), { dateStyle: 'medium' })
 }
 
+/** Without the year, for axes and lists close to today. */
+export function formatShortDay(day: string) {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number]
+  return format(new Date(year, month - 1, date), { day: 'numeric', month: 'short' })
+}
+
 /** The user's own calendar date, comparable with other plain dates as text. */
 export function localToday() {
   const now = new Date()

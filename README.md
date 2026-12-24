@@ -4,14 +4,14 @@
 
 A multi-tenant B2B workspace for customers, projects and tasks, built with ASP.NET Core 10, React and PostgreSQL.
 
-**Status: stage 3 of 5.** Accounts, workspaces, roles, customers, projects and Kanban tasks work, in English and Turkish. Everything marked "planned" below does not exist yet.
+**Status: stage 4 of 5.** Accounts, workspaces, roles, customers, projects, Kanban tasks, dashboard, live updates, notifications and activity history work, in English and Turkish. Everything marked "planned" below does not exist yet.
 
 | Stage | Scope | State |
 |---|---|---|
 | 1 | Architecture, data model, Docker, authentication, account page | Done |
 | 2 | Workspaces, tenant resolution, roles, invitations | Done |
 | 3 | Customers, projects, Kanban tasks, English and Turkish | Done |
-| 4 | Dashboard, real-time notifications, audit log | Planned |
+| 4 | Dashboard, live updates, notifications, audit log | Done |
 | 5 | Demo data, screenshots, security review | Planned |
 
 ## Run it
@@ -34,6 +34,8 @@ Everyone in a workspace can read all of its customers, projects, tasks and membe
 
 | | Owner | Admin | Project lead (member) | Team member | Other member |
 |---|---|---|---|---|---|
+| See the dashboard and the history of customers, projects and tasks | Yes | Yes | Yes | Yes | Yes |
+| See the history of members, roles and invitations | Yes | Yes | No | No | No |
 | Create, edit, archive, delete customers | Yes | Yes | No | No | No |
 | Create and delete projects, choose the lead | Yes | Yes | No | No | No |
 | Edit a project and its team | Yes | Yes | Their project | No | No |
@@ -87,7 +89,7 @@ Integration tests run the real API against throwaway PostgreSQL and Redis contai
 
 ## Documentation
 
-[Architecture](docs/architecture.md) covers the system diagram, ER diagram, authentication flow, tenant isolation, board ordering and the reasons behind them. The [manual test checklist](docs/manual-test.tr.md) is in Turkish.
+[Architecture](docs/architecture.md) covers the system diagram, ER diagram, authentication flow, tenant isolation, live updates, dashboard rules, measured performance and the reasons behind them. The [manual test checklist](docs/manual-test.tr.md) is in Turkish.
 
 ## Known limits
 
@@ -97,10 +99,11 @@ Integration tests run the real API against throwaway PostgreSQL and Redis contai
 - While Redis is unreachable, failed logins are counted in the memory of each API instance. The limit then applies per instance and resets on restart.
 - Because emails are not verified, an invitation proves only that someone has the link and an account with the invited address.
 - The board of a project loads all of its current tasks at once, which suits hundreds of tasks, not many thousands.
-- Changes by others appear when a page is reopened or focused again; live updates are stage 4.
+- Live updates work within one API instance. Running several needs a SignalR backplane.
+- Text search in the activity history reads the whole history of a workspace. It took about half a second with 100,000 entries.
+- The history starts with stage 4; earlier changes were not recorded.
 - Two people editing the same customer or project at once: the last save wins. Tasks detect this and refuse the older edit.
-- There is no history of task changes yet; it comes with the audit log.
-- Workspaces cannot be deleted yet. Role and membership changes are written to the application log; the audit log screen is stage 4.
+- Workspaces cannot be deleted yet.
 - Migrating at startup suits a single API instance. Run migrations as a separate deployment step when scaling out.
 - TLS is expected to end at a proxy in front of the containers.
 

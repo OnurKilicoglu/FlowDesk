@@ -68,7 +68,7 @@ const base = (ws: string) => `/workspaces/${ws}/projects`
 /** Projects, tasks and customers show figures derived from each other. */
 export const refreshWork = (ws: string) =>
   Promise.all(
-    ['projects', 'tasks', 'my-tasks', 'customers'].map((part) =>
+    ['projects', 'tasks', 'my-tasks', 'customers', 'dashboard', 'activity'].map((part) =>
       queryClient.invalidateQueries({ queryKey: ['workspace', ws, part] }),
     ),
   )

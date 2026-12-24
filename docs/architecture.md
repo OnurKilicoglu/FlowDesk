@@ -38,7 +38,8 @@ erDiagram
     PROJECT ||--o{ TASK : contains
     WORKSPACE_MEMBER |o--o{ TASK : "is assigned"
     TASK ||--o{ TASK_COMMENT : has
-    WORKSPACE_MEMBER ||--o{ NOTIFICATION : receives
+    USER ||--o{ NOTIFICATION : receives
+    WORKSPACE ||--o{ NOTIFICATION : "is origin of"
     TASK |o--o{ NOTIFICATION : "is about"
 
     USER {
@@ -122,6 +123,11 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         uuid recipient_id FK
+        uuid actor_id FK
+        varchar type
+        varchar subject
+        int occurrences
+        varchar dedup_key
         timestamptz read_at
     }
     AUDIT_LOG {
@@ -129,7 +135,10 @@ erDiagram
         uuid workspace_id FK
         uuid actor_id FK
         varchar action
+        varchar entity_type
         uuid entity_id
+        jsonb changes
+        timestamptz occurred_at
     }
 ```
 
@@ -161,7 +170,7 @@ sequenceDiagram
     end
 ```
 
-The query filter is bypassed in exactly three places, where no tenant can be known yet: checking membership, listing one's own workspaces, and finding an invitation by its secret token.
+The query filter is bypassed only where no single tenant applies: checking membership, listing one's own workspaces, finding an invitation by its secret token, and listing one's own notifications, which are bound to the user and to current memberships. The scan for due tasks is one SQL statement across all workspaces and returns nothing to a user.
 
 A schema or database per tenant would isolate more strongly, but each migration and connection pool would multiply with the number of customers.
 
@@ -224,6 +233,87 @@ sequenceDiagram
 The lock lets moves in one project queue up, so each sees the result of the previous one. The version, PostgreSQL's `xmin`, refuses a change based on something the user has not seen. The browser sends its own moves one after another for the same reason.
 
 Dragging works with mouse and touch. A form on every card does the same for keyboards and screen readers.
+
+## One path for every change
+
+```mermaid
+sequenceDiagram
+    participant S as Service
+    participant D as PostgreSQL
+    participant R as Redis
+    participant H as SignalR hub
+    participant C as Other clients
+    S->>D: change + audit entry + notifications
+    Note over S,D: one transaction
+    alt commit fails
+        S-->>S: discard the collected events
+    else committed
+        S->>R: raise the workspace's cache version
+        S->>H: "task X in project Y changed"
+        H-->>C: event with ids only
+        C->>S: read the new state through the API
+    end
+```
+
+`AppDbContext` runs the last two steps after each commit, so no service can publish too early or forget the cache. If the process stops between commit and publishing, the event is lost but the data is not: clients load everything again whenever they reconnect.
+
+## Live updates
+
+| Decision | Reason |
+|---|---|
+| Events carry ids, never content | Clients fetch through the API, where every permission check applies. A missed or doubled event does no harm. |
+| One workspace per connection, checked on joining | Switching leaves the previous group first. Membership is checked again after joining, which closes the gap to a removal at the same moment. |
+| Removal closes the subscription before anything else is sent | The hub keeps a registry of connections, because SignalR cannot list the members of a group. |
+| The connection ends with its access token | The client reconnects with a new token, so an expired session cannot keep listening. |
+| A tab ignores events it caused | Each tab sends a random id with its requests and finds it again in the event. |
+| An open task form is never overwritten | New comments appear at once; for a changed task the user decides whether to load the newer version. |
+
+Browsers cannot send headers with a WebSocket, so the token is in its URL. Only `/hubs` accepts it there, and nginx writes neither access nor error logs for that path.
+
+The registry and SignalR groups live in the memory of one API instance. Running several needs a SignalR backplane and a shared way to announce removals.
+
+## Notifications
+
+Notifications store facts (type, title, status) instead of sentences, so each reader sees their own language. They belong to a user, not to a workspace, but are listed only while the user is a member there.
+
+Two unique indexes prevent duplicates. Unread events of one kind on the same task are merged into one row with a counter. Due date reminders have a key made of task and date, so repeated or parallel scans announce each date once. A background job scans every 15 minutes for tasks due today or tomorrow (UTC).
+
+An invitation appears as a notification without a way to accept it there. Email addresses are not verified, so only the secret link proves that the right person is joining.
+
+## Audit log
+
+Entries name the actor, the record, the action, the UTC time and the changed fields. Values are kept for harmless fields such as status or dates. For contact data, notes, descriptions and comments only the name of the field is recorded, and invitations appear without the address.
+
+The log has no endpoint for changes. The application refuses to update or delete entries, and a database trigger does the same for any SQL statement. The exception is deleting a whole workspace. Someone with owner rights on the database could still remove the trigger.
+
+Members see entries about customers, projects and tasks. Entries about members, roles, invitations and the workspace are limited to admins and the owner.
+
+## Dashboard
+
+- Archived customers and tasks, and tasks of cancelled projects, are left out.
+- Totals, distributions and workload show the current state. The completed and created counts cover the last 7, 30 or 90 days, today included.
+- A task counts as completed on the day it was moved to Done, as long as it is still there.
+- Overdue means not done and due before today. Days follow the time zone the client sends, resolved by PostgreSQL.
+- The completion rate is completed projects divided by all projects that are not cancelled.
+- A project needs attention when it is not finished and either its end date has passed or it has overdue tasks.
+
+PostgreSQL does the counting in a fixed number of queries, whatever the amount of data. The result is the same for everyone in the workspace, because all members may read all projects, so it is cached per workspace, period and time zone.
+
+A cache key contains the workspace's version number. Every change raises the number, which makes all older entries unreachable at once; a slow request that started before the change cannot bring them back. Entries also expire after 60 seconds, which covers midnight and people changing their name. Without Redis the figures are computed each time.
+
+## Performance
+
+Measured with the explicit test `Measure_with_50000_tasks`: one workspace with 50,000 tasks, 200 projects and 100,000 audit entries, API inside the test process and PostgreSQL 17 and Redis in containers, all on one Windows laptop, 20 requests each after warming up, on 24 December 2026. The numbers describe that setup, not a server.
+
+| Request | Median | Slowest |
+|---|---|---|
+| Dashboard, computed | 76 ms | 93 ms |
+| Dashboard, from the cache | 6 ms | 11 ms |
+| Activity, first page | 19 ms | 21 ms |
+| Activity, text search | 548 ms | 564 ms |
+| Project list with progress | 11 ms | 12 ms |
+
+The text search reads every entry of the workspace, because no index supports searching inside words. A trigram index would be the next step for workspaces of that size.
 
 ## Languages
 

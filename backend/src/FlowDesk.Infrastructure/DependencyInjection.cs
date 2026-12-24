@@ -1,7 +1,10 @@
 using FlowDesk.Application.Auth;
 using FlowDesk.Application.Common;
+using FlowDesk.Application.Realtime;
 using FlowDesk.Infrastructure.Auth;
+using FlowDesk.Infrastructure.Caching;
 using FlowDesk.Infrastructure.Demo;
+using FlowDesk.Infrastructure.Notifications;
 using FlowDesk.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +33,11 @@ public static class DependencyInjection
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
         services.AddScoped<DemoSeeder>();
+        services.AddScoped<PostCommitActions>();
+        services.AddScoped<IRealtimeQueue>(sp => sp.GetRequiredService<PostCommitActions>());
+        services.AddSingleton<IWorkspaceCache, RedisWorkspaceCache>();
+        services.AddScoped<DueSoonScanner>();
+        services.AddHostedService<DueSoonWorker>();
 
         services.AddSingleton<IConnectionMultiplexer>(sp =>
         {
@@ -66,6 +74,17 @@ public static class DependencyInjection
             .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
             {
                 bearer.MapInboundClaims = false;
+                // Browsers cannot set headers on a WebSocket, so only the hub takes the token from
+                // the query string. The reverse proxy does not log those addresses.
+                bearer.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        if (context.Request.Path.StartsWithSegments("/hubs"))
+                            context.Token = context.Request.Query["access_token"];
+                        return Task.CompletedTask;
+                    }
+                };
                 bearer.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidIssuer = jwt.Value.Issuer,

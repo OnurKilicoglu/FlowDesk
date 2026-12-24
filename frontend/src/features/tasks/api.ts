@@ -31,6 +31,8 @@ export type TaskDetail = {
   team: Person[]
   comments: Comment[]
   can: { edit: boolean; archive: boolean }
+  /** Set when someone else has changed the task since the form was filled. */
+  isOutdated?: boolean
 }
 export type TaskInput = {
   title: string
@@ -106,7 +108,8 @@ export async function addComment(ws: string, id: string, body: string) {
     detailKey(ws, id),
     (detail) => detail && { ...detail, comments: [...detail.comments, comment] },
   )
-  void queryClient.invalidateQueries({ queryKey: ['workspace', ws, 'tasks'] })
+  for (const part of ['tasks', 'activity', 'dashboard'])
+    void queryClient.invalidateQueries({ queryKey: ['workspace', ws, part] })
 }
 
 /** The list as it looks after dropping a card below another one, or on top of a column. */
@@ -118,7 +121,33 @@ export function placeTask(list: Task[], id: string, status: TaskStatus, afterId:
   return [...rest.slice(0, index), { ...task, status }, ...rest.slice(index)]
 }
 
-const queues = new Map<string, { tail: Promise<unknown>; waiting: number; failed: boolean }>()
+/** Loads a board again after someone else changed it, but not on top of moves still being saved. */
+export function refreshBoard(ws: string, projectId: string) {
+  const queue = queues.get(projectId)
+  if (queue) queue.reload = true
+  else void queryClient.invalidateQueries({ queryKey: ['workspace', ws, 'tasks', projectId] })
+}
+
+/**
+ * Brings new comments into an open panel. The task itself is not replaced, because the form may
+ * hold unsaved text; the panel is told that a newer version exists and decides.
+ */
+export async function refreshOpenTask(ws: string, id: string) {
+  const key = detailKey(ws, id)
+  if (!queryClient.getQueryData(key)) return
+  try {
+    const latest = await request<TaskDetail>(`/workspaces/${ws}/tasks/${id}`)
+    queryClient.setQueryData<TaskDetail>(key, (shown) =>
+      shown && shown.task.version === latest.task.version
+        ? { ...shown, comments: latest.comments, archivedAt: latest.archivedAt, can: latest.can }
+        : shown && { ...shown, comments: latest.comments, isOutdated: true },
+    )
+  } catch {
+    // The panel keeps what it shows; saving will report any problem.
+  }
+}
+
+const queues = new Map<string, { tail: Promise<unknown>; waiting: number; reload: boolean }>()
 
 /**
  * Shows a move at once and saves it in the background. Moves in a project are sent one after
@@ -127,7 +156,7 @@ const queues = new Map<string, { tail: Promise<unknown>; waiting: number; failed
  */
 export function moveTask(ws: string, projectId: string, id: string, status: TaskStatus, afterId: string | null) {
   const key = listKey(ws, projectId)
-  const queue = queues.get(projectId) ?? { tail: Promise.resolve(), waiting: 0, failed: false }
+  const queue = queues.get(projectId) ?? { tail: Promise.resolve(), waiting: 0, reload: false }
   queues.set(projectId, queue)
   queue.waiting++
 
@@ -150,7 +179,7 @@ export function moveTask(ws: string, projectId: string, id: string, status: Task
       const shown = queryClient.getQueryData<Task[]>(key)?.find((x) => x.id === id)?.status ?? saved.status
       storeTask(ws, { ...saved, status: shown })
     } catch (error) {
-      queue.failed = true
+      queue.reload = true
       if (queue.waiting === 1) queryClient.setQueryData(key, before)
       toast(errorMessage(error), 'error')
     } finally {
@@ -158,7 +187,7 @@ export function moveTask(ws: string, projectId: string, id: string, status: Task
       if (queue.waiting === 0) {
         queues.delete(projectId)
         // Progress and counts changed; the board itself is already right unless something failed.
-        for (const part of ['projects', 'my-tasks', ...(queue.failed ? ['tasks'] : [])])
+        for (const part of ['projects', 'my-tasks', 'dashboard', 'activity', ...(queue.reload ? ['tasks'] : [])])
           void queryClient.invalidateQueries({ queryKey: ['workspace', ws, part] })
       }
     }

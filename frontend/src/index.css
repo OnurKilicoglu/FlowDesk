@@ -14,6 +14,9 @@
   --accent-hover: #09655d;
   --on-accent: #ffffff;
   --danger: #b42332;
+  /* Checked for contrast and color blindness as a pair, separately per theme. */
+  --chart: #00897b;
+  --chart-alert: #d03b3b;
   --sidebar: #101d38;
   color-scheme: light;
 }
@@ -29,6 +32,8 @@
   --accent-hover: #5ee0d0;
   --on-accent: #06251f;
   --danger: #ff8d97;
+  --chart: #17a394;
+  --chart-alert: #e66767;
   --sidebar: #0a1428;
   color-scheme: dark;
 }
@@ -45,6 +50,8 @@
   --color-accent-hover: var(--accent-hover);
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
+  --color-chart: var(--chart);
+  --color-chart-alert: var(--chart-alert);
   --color-sidebar: var(--sidebar);
 }
 

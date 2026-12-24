@@ -13,7 +13,10 @@ export default defineConfig({
     port: 5180,
     strictPort: true,
     // Same origin in development as in production, so the refresh cookie behaves identically.
-    proxy: { '/api': 'http://localhost:5080' },
+    proxy: {
+      '/api': 'http://localhost:5080',
+      '/hubs': { target: 'http://localhost:5080', ws: true },
+    },
   },
   test: {
     environment: 'jsdom',

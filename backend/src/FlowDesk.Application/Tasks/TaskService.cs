@@ -1,13 +1,18 @@
 using System.Linq.Expressions;
+using FlowDesk.Application.Activity;
 using FlowDesk.Application.Common;
 using FlowDesk.Application.Projects;
+using FlowDesk.Application.Realtime;
+using FlowDesk.Domain.Auditing;
+using FlowDesk.Domain.Notifications;
 using FlowDesk.Domain.Projects;
 using FlowDesk.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace FlowDesk.Application.Tasks;
 
-public sealed class TaskService(IAppDbContext db, ITenantContext tenant, ICurrentUser currentUser, TimeProvider clock)
+public sealed class TaskService(
+    IAppDbContext db, ITenantContext tenant, ICurrentUser currentUser, ActivityRecorder activity, TimeProvider clock)
 {
     private static readonly TimeSpan RecentlyDone = TimeSpan.FromDays(30);
 
@@ -67,6 +72,8 @@ public sealed class TaskService(IAppDbContext db, ITenantContext tenant, ICurren
             var last = await Column(projectId, status).MaxAsync(t => (decimal?)t.Position, ct);
             task.MoveTo(status, TaskOrdering.Between(last, null)!.Value, now);
             db.Tasks.Add(task);
+            Record("task.created", task);
+            activity.NotifyAboutTask(NotificationType.TaskAssigned, task, [task.AssigneeId]);
             await db.SaveChangesAsync(ct);
         }, ct);
         return await ReadAsync(task.Id, ct);
@@ -79,9 +86,29 @@ public sealed class TaskService(IAppDbContext db, ITenantContext tenant, ICurren
         if (request.AssigneeId != task.AssigneeId)
             await RequireOnTeamAsync(task.ProjectId, request.AssigneeId, ct);
 
+        var before = (task.Title, task.Priority, task.StartDate, task.DueDate, task.AssigneeId, task.Description,
+            Labels: string.Join(", ", task.Labels));
         task.Update(ToDetails(request), clock.GetUtcNow());
+
+        var reassigned = before.AssigneeId != task.AssigneeId;
+        var people = !reassigned ? [] : await db.Users
+            .Where(u => u.Id == before.AssigneeId || u.Id == task.AssigneeId).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
+        var changes = new ChangeSet()
+            .Add("Title", before.Title, task.Title)
+            .Add("Assignee", NameOf(before.AssigneeId), NameOf(task.AssigneeId))
+            .Add("Priority", before.Priority, task.Priority)
+            .Add("StartDate", before.StartDate, task.StartDate)
+            .Add("DueDate", before.DueDate, task.DueDate)
+            .Add("Labels", before.Labels, string.Join(", ", task.Labels))
+            .AddHidden("Description", before.Description, task.Description);
+        if (!changes.IsEmpty || reassigned)
+            Record(reassigned ? "task.assigned" : "task.updated", task, changes);
+        if (reassigned)
+            activity.NotifyAboutTask(NotificationType.TaskAssigned, task, [task.AssigneeId]);
         await db.SaveChangesAsync(ct);
         return await ReadAsync(id, ct);
+
+        string? NameOf(Guid? userId) => userId is { } key ? people.GetValueOrDefault(key) : null;
     }
 
     /// <summary>
@@ -119,7 +146,20 @@ public sealed class TaskService(IAppDbContext db, ITenantContext tenant, ICurren
                 position = (index + 1) * TaskOrdering.Step;
             }
 
+            var previous = task.Status;
             task.MoveTo(status, position.Value, clock.GetUtcNow());
+            if (previous == status)
+            {
+                activity.Publish(RealtimeKind.Task, projectId, id); // Reordering is shown live but is not history.
+            }
+            else
+            {
+                Record("task.status_changed", task, new ChangeSet().Add("Status", previous, status));
+                activity.NotifyAboutTask(
+                    NotificationType.TaskStatusChanged, task, await StillMembersAsync([task.AssigneeId, task.CreatedById], ct),
+                    status.ToString());
+            }
+
             await db.SaveChangesAsync(ct);
         }, ct);
         return await ReadAsync(id, ct);
@@ -137,6 +177,7 @@ public sealed class TaskService(IAppDbContext db, ITenantContext tenant, ICurren
             task.Archive(clock.GetUtcNow());
         else
             task.Restore();
+        Record(archived ? "task.archived" : "task.restored", task);
         await db.SaveChangesAsync(ct);
     }
 
@@ -145,10 +186,24 @@ public sealed class TaskService(IAppDbContext db, ITenantContext tenant, ICurren
         var task = await FindForEditAsync(id, ct);
         var comment = new TaskComment(task.WorkspaceId, id, currentUser.Id, request.Body, clock.GetUtcNow());
         db.TaskComments.Add(comment);
+        Record("task.commented", task);
+        var involved = await db.TaskComments.Where(c => c.TaskId == id).Select(c => (Guid?)c.AuthorId).Distinct().ToListAsync(ct);
+        activity.NotifyAboutTask(NotificationType.TaskCommented, task,
+            await StillMembersAsync([task.AssigneeId, task.CreatedById, .. involved], ct));
         await db.SaveChangesAsync(ct);
         var author = await db.Users.Where(u => u.Id == currentUser.Id).Select(u => u.FullName).SingleAsync(ct);
         return new CommentDto(comment.Id, new PersonDto(currentUser.Id, author), comment.Body, comment.CreatedAt);
     }
+
+    private void Record(string action, TaskItem task, ChangeSet? changes = null)
+    {
+        activity.Record(action, AuditSubject.Task, task.Id, task.Title, changes, task.ProjectId);
+        activity.Publish(RealtimeKind.Task, task.ProjectId, task.Id);
+    }
+
+    /// <summary>The creator or a commenter may have left the workspace since.</summary>
+    private Task<List<Guid?>> StillMembersAsync(IReadOnlyCollection<Guid?> userIds, CancellationToken ct) =>
+        db.WorkspaceMembers.Where(m => userIds.Contains(m.UserId)).Select(m => (Guid?)m.UserId).ToListAsync(ct);
 
     private IQueryable<TaskItem> Column(Guid projectId, TaskItemStatus status) =>
         db.Tasks.Where(t => t.ProjectId == projectId && t.Status == status && t.ArchivedAt == null);

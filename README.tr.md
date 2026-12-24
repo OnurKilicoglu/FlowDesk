@@ -4,14 +4,14 @@
 
 Müşteri, proje ve görev yönetimi için çok kiracılı (multi-tenant) B2B uygulaması. ASP.NET Core 10, React ve PostgreSQL ile geliştiriliyor.
 
-**Durum: 5 aşamadan 3'ü tamam.** Hesaplar, workspace'ler, roller, müşteriler, projeler ve Kanban görevleri Türkçe ve İngilizce çalışıyor. Aşağıda "planlandı" yazan hiçbir şey henüz yok.
+**Durum: 5 aşamadan 4'ü tamam.** Hesaplar, workspace'ler, roller, müşteriler, projeler, Kanban görevleri, dashboard, canlı güncelleme, bildirimler ve aktivite geçmişi Türkçe ve İngilizce çalışıyor. Aşağıda "planlandı" yazan hiçbir şey henüz yok.
 
 | Aşama | Kapsam | Durum |
 |---|---|---|
 | 1 | Mimari, veri modeli, Docker, kimlik doğrulama, hesap sayfası | Tamamlandı |
 | 2 | Workspace, tenant çözümleme, roller, davetler | Tamamlandı |
 | 3 | Müşteriler, projeler, Kanban görevleri, Türkçe ve İngilizce | Tamamlandı |
-| 4 | Dashboard, gerçek zamanlı bildirimler, audit log | Planlandı |
+| 4 | Dashboard, canlı güncelleme, bildirimler, audit log | Tamamlandı |
 | 5 | Demo verileri, ekran görüntüleri, güvenlik incelemesi | Planlandı |
 
 ## Çalıştırma
@@ -34,6 +34,8 @@ Workspace'teki herkes tüm müşterileri, projeleri, görevleri ve üyeleri gör
 
 | | Owner | Admin | Proje sorumlusu (Member) | Ekip üyesi | Diğer Member |
 |---|---|---|---|---|---|
+| Dashboard ile müşteri, proje ve görev geçmişini görme | Evet | Evet | Evet | Evet | Evet |
+| Üye, rol ve davet geçmişini görme | Evet | Evet | Hayır | Hayır | Hayır |
 | Müşteri oluşturma, düzenleme, arşivleme, silme | Evet | Evet | Hayır | Hayır | Hayır |
 | Proje oluşturma, silme, sorumlu seçme | Evet | Evet | Hayır | Hayır | Hayır |
 | Projeyi ve ekibini düzenleme | Evet | Evet | Kendi projesi | Hayır | Hayır |
@@ -87,7 +89,7 @@ Integration testleri gerçek API'yi geçici PostgreSQL ve Redis container'ların
 
 ## Dokümantasyon
 
-[Mimari](docs/architecture.md) (İngilizce): sistem ve ER diyagramları, kimlik doğrulama akışı, tenant izolasyonu, pano sıralaması ve kararların gerekçeleri. Elle deneme için [manuel test listesi](docs/manual-test.tr.md).
+[Mimari](docs/architecture.md) (İngilizce): sistem ve ER diyagramları, kimlik doğrulama akışı, tenant izolasyonu, canlı güncelleme, dashboard kuralları, ölçülen performans ve kararların gerekçeleri. Elle deneme için [manuel test listesi](docs/manual-test.tr.md).
 
 ## Bilinen limitler
 
@@ -97,10 +99,11 @@ Integration testleri gerçek API'yi geçici PostgreSQL ve Redis container'ların
 - Redis'e erişilemezken başarısız girişler her API örneğinin belleğinde sayılır. Sınır bu sürede örnek başına geçerlidir ve yeniden başlatmada sıfırlanır.
 - E-postalar doğrulanmadığı için davet, yalnızca kişinin bağlantıya ve davet edilen adresle açılmış bir hesaba sahip olduğunu kanıtlar.
 - Bir projenin panosu tüm güncel görevleri tek seferde yükler. Yüzlerce görev için uygundur, binlercesi için değil.
-- Başkalarının değişiklikleri sayfa yeniden açılınca veya odaklanınca görünür; canlı güncelleme 4. aşamada.
+- Canlı güncelleme tek API örneğinde çalışır. Birden fazla örnek için SignalR backplane gerekir.
+- Aktivite geçmişinde metin araması workspace'in tüm geçmişini okur. 100.000 kayıtta yaklaşık yarım saniye sürdü.
+- Geçmiş 4. aşamayla başlar; önceki değişiklikler kaydedilmemiştir.
 - Aynı müşteriyi veya projeyi iki kişi aynı anda düzenlerse son kaydeden geçerli olur. Görevlerde bu durum algılanır ve eski düzenleme reddedilir.
-- Görev değişikliği geçmişi henüz yok; audit log ile gelecek.
-- Workspace silme henüz yok. Rol ve üyelik değişiklikleri uygulama loguna yazılıyor; audit log ekranı 4. aşamada.
+- Workspace silme henüz yok.
 - Migration'ı başlangıçta çalıştırmak tek API örneği için uygundur. Ölçeklerken ayrı bir dağıtım adımı olmalıdır.
 - TLS'in container'ların önündeki bir proxy'de sonlanması beklenir.
 

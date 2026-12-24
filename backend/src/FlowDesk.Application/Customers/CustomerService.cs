@@ -1,10 +1,14 @@
+using FlowDesk.Application.Activity;
 using FlowDesk.Application.Common;
+using FlowDesk.Application.Realtime;
+using FlowDesk.Domain.Auditing;
 using FlowDesk.Domain.Customers;
 using Microsoft.EntityFrameworkCore;
 
 namespace FlowDesk.Application.Customers;
 
-public sealed class CustomerService(IAppDbContext db, ITenantContext tenant, TimeProvider clock)
+public sealed class CustomerService(
+    IAppDbContext db, ITenantContext tenant, ActivityRecorder activity, TimeProvider clock)
 {
     public Task<PagedResult<CustomerListItem>> ListAsync(CustomerQuery query, CancellationToken ct)
     {
@@ -48,6 +52,7 @@ public sealed class CustomerService(IAppDbContext db, ITenantContext tenant, Tim
             tenant.RequireWorkspaceId(), request.CompanyName, request.Status!.Value, clock.GetUtcNow());
         customer.Update(ToDetails(request), clock.GetUtcNow());
         db.Customers.Add(customer);
+        Record("customer.created", customer);
         await db.SaveChangesAsync(ct);
         return await ToDtoAsync(customer, ct);
     }
@@ -56,7 +61,20 @@ public sealed class CustomerService(IAppDbContext db, ITenantContext tenant, Tim
     {
         var customer = await FindAsync(id, ct);
         await RequireFreeNameAsync(request.CompanyName, id, ct);
+        var before = (customer.CompanyName, customer.Status, customer.Industry, customer.ContactName, customer.Email,
+            customer.Phone, customer.Address, customer.Notes);
         customer.Update(ToDetails(request), clock.GetUtcNow());
+        var changes = new ChangeSet()
+            .Add("Name", before.CompanyName, customer.CompanyName)
+            .Add("Status", before.Status, customer.Status)
+            .Add("Industry", before.Industry, customer.Industry)
+            .AddHidden("Contact", before.ContactName, customer.ContactName)
+            .AddHidden("Email", before.Email, customer.Email)
+            .AddHidden("Phone", before.Phone, customer.Phone)
+            .AddHidden("Address", before.Address, customer.Address)
+            .AddHidden("Notes", before.Notes, customer.Notes);
+        if (!changes.IsEmpty)
+            Record("customer.updated", customer, changes);
         await db.SaveChangesAsync(ct);
         return await ToDtoAsync(customer, ct);
     }
@@ -68,6 +86,7 @@ public sealed class CustomerService(IAppDbContext db, ITenantContext tenant, Tim
             customer.Archive(clock.GetUtcNow());
         else
             customer.Restore();
+        Record(archived ? "customer.archived" : "customer.restored", customer);
         await db.SaveChangesAsync(ct);
     }
 
@@ -81,7 +100,14 @@ public sealed class CustomerService(IAppDbContext db, ITenantContext tenant, Tim
         if (await db.Projects.AnyAsync(p => p.CustomerId == id, ct))
             throw new ConflictException("customer_has_projects", "This customer has projects. Archive it instead.");
         db.Customers.Remove(customer);
+        Record("customer.deleted", customer);
         await db.SaveChangesAsync(ct);
+    }
+
+    private void Record(string action, Customer customer, ChangeSet? changes = null)
+    {
+        activity.Record(action, AuditSubject.Customer, customer.Id, customer.CompanyName, changes);
+        activity.Publish(RealtimeKind.Customer);
     }
 
     private async Task<Customer> FindAsync(Guid id, CancellationToken ct) =>

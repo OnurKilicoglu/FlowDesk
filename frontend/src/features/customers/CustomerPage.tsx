@@ -9,6 +9,7 @@ import { Section } from '@/components/ui/Section'
 import { SelectField } from '@/components/ui/SelectField'
 import { EmptyState, LoadFailed, PageSkeleton, RowsSkeleton } from '@/components/ui/States'
 import { toast } from '@/components/ui/toast'
+import { ActivityFeed } from '@/features/activity/ActivityFeed'
 import { useProjects } from '@/features/projects/api'
 import { ProjectDialog } from '@/features/projects/ProjectDialog'
 import { ProjectTable } from '@/features/projects/ProjectTable'
@@ -145,6 +146,10 @@ function CustomerView({ customer }: { customer: Customer }) {
         </div>
         <CustomerProjects customerId={customer.id} />
       </section>
+
+      <Section title={t('History')}>
+        <ActivityFeed entityId={customer.id} pageSize={10} linked={false} />
+      </Section>
 
       {dialog === 'edit' && <CustomerDialog customer={customer} onClose={close} />}
       {dialog === 'project' && (

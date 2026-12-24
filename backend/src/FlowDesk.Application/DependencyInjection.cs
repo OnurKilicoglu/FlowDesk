@@ -1,5 +1,8 @@
+using FlowDesk.Application.Activity;
 using FlowDesk.Application.Auth;
 using FlowDesk.Application.Customers;
+using FlowDesk.Application.Dashboard;
+using FlowDesk.Application.Notifications;
 using FlowDesk.Application.Profile;
 using FlowDesk.Application.Projects;
 using FlowDesk.Application.Tasks;
@@ -23,6 +26,10 @@ public static class DependencyInjection
         services.AddScoped<CustomerService>();
         services.AddScoped<ProjectService>();
         services.AddScoped<TaskService>();
+        services.AddScoped<ActivityRecorder>();
+        services.AddScoped<ActivityService>();
+        services.AddScoped<NotificationService>();
+        services.AddScoped<DashboardService>();
         return services;
     }
 }

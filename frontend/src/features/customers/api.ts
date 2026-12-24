@@ -38,7 +38,7 @@ const base = (ws: string) => `/workspaces/${ws}/customers`
 // Project lists show customer names, so both are refreshed together.
 const refresh = (ws: string) =>
   Promise.all(
-    ['customers', 'projects'].map((part) => queryClient.invalidateQueries({ queryKey: ['workspace', ws, part] })),
+    ['customers', 'projects', 'dashboard', 'activity'].map((part) => queryClient.invalidateQueries({ queryKey: ['workspace', ws, part] })),
   )
 
 type ListQuery = { search: string; status: string; archived: boolean; sort: string; descending: boolean; page: number }

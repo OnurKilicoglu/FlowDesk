@@ -18,6 +18,9 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string Password = "integration-test-pw";
 
+    // Shared by every host a test starts, so that their tokens are interchangeable.
+    private static readonly string SigningKey = Convert.ToBase64String(Guid.NewGuid().ToByteArray()) + "-test-only-key";
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
     private readonly RedisContainer _redis = new RedisBuilder("redis:7-alpine").Build();
 
@@ -40,9 +43,10 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Database", _postgres.GetConnectionString());
         builder.UseSetting("ConnectionStrings:Redis", _redis.GetConnectionString());
         builder.UseSetting("Database:MigrateOnStartup", "true");
-        builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(Guid.NewGuid().ToByteArray()) + "-test-only-key");
+        builder.UseSetting("Jwt:SigningKey", SigningKey);
         builder.UseSetting("RateLimiting:CredentialsPerMinute", "100000");
         builder.UseSetting("RateLimiting:GlobalPerMinute", "100000");
+        builder.UseSetting("Notifications:DueSoonScan", "false"); // Tests run the scan themselves.
         builder.UseSetting("Serilog:MinimumLevel:Default", "Error");
     }
 

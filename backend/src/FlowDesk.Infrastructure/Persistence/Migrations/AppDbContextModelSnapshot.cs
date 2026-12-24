@@ -39,19 +39,33 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("actor_id");
 
+                    b.Property<string>("Changes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("changes");
+
                     b.Property<Guid>("EntityId")
                         .HasColumnType("uuid")
                         .HasColumnName("entity_id");
 
                     b.Property<string>("EntityType")
                         .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
                         .HasColumnName("entity_type");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
 
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
 
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
@@ -66,8 +80,8 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                     b.HasIndex("WorkspaceId", "OccurredAt")
                         .HasDatabaseName("ix_audit_logs_workspace_id_occurred_at");
 
-                    b.HasIndex("WorkspaceId", "EntityType", "EntityId")
-                        .HasDatabaseName("ix_audit_logs_workspace_id_entity_type_entity_id");
+                    b.HasIndex("WorkspaceId", "EntityId", "OccurredAt")
+                        .HasDatabaseName("ix_audit_logs_workspace_id_entity_id_occurred_at");
 
                     b.ToTable("audit_logs", (string)null);
                 });
@@ -160,15 +174,31 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<string>("Message")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
-                        .HasColumnName("message");
+                    b.Property<string>("DedupKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("dedup_key");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("detail");
+
+                    b.Property<int>("Occurrences")
+                        .HasColumnType("integer")
+                        .HasColumnName("occurrences");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
 
                     b.Property<DateTimeOffset?>("ReadAt")
                         .HasColumnType("timestamp with time zone")
@@ -177,6 +207,12 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("RecipientId")
                         .HasColumnType("uuid")
                         .HasColumnName("recipient_id");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("subject");
 
                     b.Property<Guid?>("TaskId")
                         .HasColumnType("uuid")
@@ -195,11 +231,24 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_notifications");
 
+                    b.HasIndex("ActorId")
+                        .HasDatabaseName("ix_notifications_actor_id");
+
+                    b.HasIndex("RecipientId", "CreatedAt")
+                        .HasDatabaseName("ix_notifications_recipient_id_created_at");
+
+                    b.HasIndex("RecipientId", "DedupKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notifications_dedup_key")
+                        .HasFilter("dedup_key IS NOT NULL");
+
                     b.HasIndex("WorkspaceId", "TaskId")
                         .HasDatabaseName("ix_notifications_workspace_id_task_id");
 
-                    b.HasIndex("WorkspaceId", "RecipientId", "CreatedAt")
-                        .HasDatabaseName("ix_notifications_workspace_id_recipient_id_created_at");
+                    b.HasIndex("RecipientId", "Type", "TaskId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notifications_single_unread")
+                        .HasFilter("read_at IS NULL AND dedup_key IS NULL");
 
                     b.ToTable("notifications", (string)null);
                 });
@@ -454,6 +503,10 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_tasks_created_by_id");
+
+                    b.HasIndex("WorkspaceId", "CompletedAt")
+                        .HasDatabaseName("ix_tasks_workspace_id_completed_at")
+                        .HasFilter("completed_at IS NOT NULL");
 
                     b.HasIndex("WorkspaceId", "DueDate")
                         .HasDatabaseName("ix_tasks_workspace_id_due_date")
@@ -753,12 +806,25 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("FlowDesk.Domain.Notifications.Notification", b =>
                 {
-                    b.HasOne("FlowDesk.Domain.Workspaces.WorkspaceMember", "Recipient")
+                    b.HasOne("FlowDesk.Domain.Users.User", "Actor")
                         .WithMany()
-                        .HasForeignKey("WorkspaceId", "RecipientId")
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_notifications_users_actor_id");
+
+                    b.HasOne("FlowDesk.Domain.Users.User", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("fk_notifications_workspace_members_workspace_id_recipient_id");
+                        .HasConstraintName("fk_notifications_users_recipient_id");
+
+                    b.HasOne("FlowDesk.Domain.Workspaces.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_notifications_workspaces_workspace_id");
 
                     b.HasOne("FlowDesk.Domain.Tasks.TaskItem", "Task")
                         .WithMany()
@@ -767,9 +833,13 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_notifications_tasks_workspace_id_task_id");
 
+                    b.Navigation("Actor");
+
                     b.Navigation("Recipient");
 
                     b.Navigation("Task");
+
+                    b.Navigation("Workspace");
                 });
 
             modelBuilder.Entity("FlowDesk.Domain.Projects.Project", b =>

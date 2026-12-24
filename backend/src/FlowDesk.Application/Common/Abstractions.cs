@@ -1,4 +1,7 @@
+using FlowDesk.Application.Dashboard;
+using FlowDesk.Domain.Auditing;
 using FlowDesk.Domain.Customers;
+using FlowDesk.Domain.Notifications;
 using FlowDesk.Domain.Projects;
 using FlowDesk.Domain.Tasks;
 using FlowDesk.Domain.Users;
@@ -23,6 +26,8 @@ public interface IAppDbContext
     DbSet<ProjectMember> ProjectMembers { get; }
     DbSet<TaskItem> Tasks { get; }
     DbSet<TaskComment> TaskComments { get; }
+    DbSet<Notification> Notifications { get; }
+    DbSet<AuditLog> AuditLogs { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Runs work that needs several saves as one unit: everything commits or nothing does.</summary>
@@ -33,14 +38,23 @@ public interface IAppDbContext
     /// of its tasks happen one after another.
     /// </summary>
     Task LockProjectAsync(Guid projectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores a notification with the next save. It is merged into an unread one of the same kind
+    /// for the same task, or skipped when its key has been used before.
+    /// </summary>
+    void AddNotification(Notification notification);
+
+    /// <summary>Resolves a reporting period in a time zone; null when the zone is unknown.</summary>
+    Task<Period?> GetPeriodAsync(string timeZone, int days, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 public static class QueryFilters
 {
     /// <summary>
     /// Ignoring this filter crosses tenant boundaries. It is legitimate only where no tenant
-    /// can be known yet: listing one's own workspaces, checking membership, and looking up an
-    /// invitation by its secret token.
+    /// can be known: listing one's own workspaces or notifications, checking membership, and
+    /// looking up an invitation by its secret token.
     /// </summary>
     public const string Tenant = "Tenant";
 }

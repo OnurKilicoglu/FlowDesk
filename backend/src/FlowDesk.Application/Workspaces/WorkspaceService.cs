@@ -1,4 +1,7 @@
+using FlowDesk.Application.Activity;
 using FlowDesk.Application.Common;
+using FlowDesk.Application.Realtime;
+using FlowDesk.Domain.Auditing;
 using FlowDesk.Domain.Workspaces;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +20,8 @@ public sealed class SaveWorkspaceRequestValidator : AbstractValidator<SaveWorksp
 }
 
 public sealed class WorkspaceService(
-    IAppDbContext db, ITenantScope tenant, ICurrentUser currentUser, TimeProvider clock, ILogger<WorkspaceService> logger)
+    IAppDbContext db, ITenantScope tenant, ICurrentUser currentUser, ActivityRecorder activity,
+    TimeProvider clock, ILogger<WorkspaceService> logger)
 {
     /// <summary>
     /// The only gate into a tenant. The id comes from the client and proves nothing; the
@@ -28,16 +32,22 @@ public sealed class WorkspaceService(
         if (tenant.WorkspaceId == workspaceId)
             return;
 
-        var role = await db.WorkspaceMembers.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(m => m.WorkspaceId == workspaceId && m.UserId == currentUser.Id)
-            .Select(m => (WorkspaceRole?)m.Role)
-            .SingleOrDefaultAsync(ct);
+        var role = await FindRoleAsync(currentUser.Id, workspaceId, ct);
 
         // Same answer whether it does not exist or is someone else's, so ids cannot be probed.
         if (role is null)
             throw new NotFoundException("workspace_not_found", "This workspace does not exist or you are not a member.");
         tenant.Enter(workspaceId, role.Value);
     }
+
+    public async Task<bool> IsMemberAsync(Guid userId, Guid workspaceId, CancellationToken ct) =>
+        await FindRoleAsync(userId, workspaceId, ct) is not null;
+
+    private Task<WorkspaceRole?> FindRoleAsync(Guid userId, Guid workspaceId, CancellationToken ct) =>
+        db.WorkspaceMembers.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Where(m => m.WorkspaceId == workspaceId && m.UserId == userId)
+            .Select(m => (WorkspaceRole?)m.Role)
+            .SingleOrDefaultAsync(ct);
 
     public Task<List<WorkspaceDto>> ListMineAsync(CancellationToken ct) =>
         db.WorkspaceMembers.IgnoreQueryFilters([QueryFilters.Tenant])
@@ -52,6 +62,7 @@ public sealed class WorkspaceService(
             request.Name, WorkspaceSlug.NewFor(request.Name), currentUser.Id, clock.GetUtcNow());
         tenant.Enter(workspace.Id, WorkspaceRole.Owner);
         db.Workspaces.Add(workspace);
+        activity.Record("workspace.created", AuditSubject.Workspace, workspace.Id, workspace.Name);
 
         // One SaveChanges is one transaction: the workspace and its owner exist together or not at all.
         await db.SaveChangesAsync(ct);
@@ -65,7 +76,11 @@ public sealed class WorkspaceService(
     {
         // The slug stays as it is, so existing links keep working.
         var workspace = await LoadAsync(ct);
+        var changes = new ChangeSet().Add("Name", workspace.Name, request.Name.Trim());
         workspace.Rename(request.Name);
+        if (!changes.IsEmpty)
+            activity.Record("workspace.updated", AuditSubject.Workspace, workspace.Id, workspace.Name, changes);
+        activity.Publish(RealtimeKind.Member);
         await db.SaveChangesAsync(ct);
         return ToDto(workspace);
     }

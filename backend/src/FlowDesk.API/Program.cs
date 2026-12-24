@@ -1,7 +1,9 @@
 using System.Text.Json.Serialization;
 using FlowDesk.API.Common;
+using FlowDesk.API.Realtime;
 using FlowDesk.Application;
 using FlowDesk.Application.Common;
+using FlowDesk.Application.Realtime;
 using FlowDesk.Infrastructure;
 using FlowDesk.Infrastructure.Demo;
 using FlowDesk.Infrastructure.Persistence;
@@ -29,6 +31,10 @@ builder.Services.AddControllers(options =>
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(
         // Names only: a bare number must not be able to select a role.
         new JsonStringEnumConverter(allowIntegerValues: false)));
+builder.Services.AddSignalR().AddJsonProtocol(options =>
+    options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddSingleton<ConnectionRegistry>();
+builder.Services.AddSingleton<IRealtimePublisher, SignalRPublisher>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddApiRateLimiting();
@@ -106,6 +112,8 @@ app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
+// An expired token ends the connection; the client reconnects with a fresh one.
+app.MapHub<WorkspaceHub>(WorkspaceHub.Path, options => options.CloseOnAuthenticationExpiration = true);
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
     .AllowAnonymous().DisableRateLimiting();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

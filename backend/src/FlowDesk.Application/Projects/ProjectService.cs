@@ -1,11 +1,15 @@
+using FlowDesk.Application.Activity;
 using FlowDesk.Application.Common;
+using FlowDesk.Application.Realtime;
+using FlowDesk.Domain.Auditing;
 using FlowDesk.Domain.Projects;
 using FlowDesk.Domain.Tasks;
 using Microsoft.EntityFrameworkCore;
 
 namespace FlowDesk.Application.Projects;
 
-public sealed class ProjectService(IAppDbContext db, ITenantContext tenant, ICurrentUser currentUser, TimeProvider clock)
+public sealed class ProjectService(
+    IAppDbContext db, ITenantContext tenant, ICurrentUser currentUser, ActivityRecorder activity, TimeProvider clock)
 {
     public Task<PagedResult<ProjectListItem>> ListAsync(ProjectQuery query, CancellationToken ct)
     {
@@ -100,6 +104,7 @@ public sealed class ProjectService(IAppDbContext db, ITenantContext tenant, ICur
         project.Update(ToDetails(request), now);
         db.Projects.Add(project);
         db.ProjectMembers.AddRange(team.Select(userId => new ProjectMember(workspaceId, project.Id, userId, now)));
+        Record("project.created", project);
         await db.SaveChangesAsync(ct);
         return project.Id;
     }
@@ -119,6 +124,8 @@ public sealed class ProjectService(IAppDbContext db, ITenantContext tenant, ICur
         var team = await ResolveTeamAsync(request, ct);
 
         var now = clock.GetUtcNow();
+        var before = (project.Name, project.Status, project.Priority, project.StartDate, project.DueDate,
+            project.OwnerId, project.CustomerId, project.Description);
         project.Update(ToDetails(request), now);
 
         var members = await db.ProjectMembers.Where(m => m.ProjectId == id).ToListAsync(ct);
@@ -136,6 +143,21 @@ public sealed class ProjectService(IAppDbContext db, ITenantContext tenant, ICur
             orphaned.ForEach(t => t.Unassign(now));
         }
 
+        var people = before.OwnerId == project.OwnerId ? [] : await db.Users
+            .Where(u => u.Id == before.OwnerId || u.Id == project.OwnerId).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
+        var changes = new ChangeSet()
+            .Add("Name", before.Name, project.Name)
+            .Add("Status", before.Status, project.Status)
+            .Add("Priority", before.Priority, project.Priority)
+            .Add("StartDate", before.StartDate, project.StartDate)
+            .Add("DueDate", before.DueDate, project.DueDate)
+            .Add("Lead", people.GetValueOrDefault(before.OwnerId), people.GetValueOrDefault(project.OwnerId))
+            .AddHidden("Customer", before.CustomerId, project.CustomerId)
+            .AddHidden("Description", before.Description, project.Description)
+            .AddHidden("Team", "", string.Join(',', members.Select(m => m.UserId).ToHashSet().SetEquals(team) ? [] : team));
+        if (!changes.IsEmpty)
+            Record(before.Status == project.Status ? "project.updated" : "project.status_changed", project, changes);
+
         await db.SaveChangesAsync(ct);
     }
 
@@ -148,6 +170,7 @@ public sealed class ProjectService(IAppDbContext db, ITenantContext tenant, ICur
         if (await db.Tasks.AnyAsync(t => t.ProjectId == id, ct))
             throw new ConflictException("project_has_tasks", "This project has tasks. Set its status to cancelled instead.");
         db.Projects.Remove(project);
+        Record("project.deleted", project);
         await db.SaveChangesAsync(ct);
     }, ct);
 
@@ -159,6 +182,12 @@ public sealed class ProjectService(IAppDbContext db, ITenantContext tenant, ICur
     {
         var utc = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         return claimed is { } date && Math.Abs(date.DayNumber - utc.DayNumber) <= 1 ? date : utc;
+    }
+
+    private void Record(string action, Project project, ChangeSet? changes = null)
+    {
+        activity.Record(action, AuditSubject.Project, project.Id, project.Name, changes, project.Id);
+        activity.Publish(RealtimeKind.Project, project.Id);
     }
 
     internal static NotFoundException NotFound() => new("project_not_found", "This project does not exist.");

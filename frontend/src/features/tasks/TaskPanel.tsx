@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -8,6 +8,7 @@ import { SelectField } from '@/components/ui/SelectField'
 import { LoadFailed, RowsSkeleton } from '@/components/ui/States'
 import { FormError, TextArea } from '@/components/ui/TextField'
 import { toast } from '@/components/ui/toast'
+import { ActivityFeed } from '@/features/activity/ActivityFeed'
 import { useWorkspace } from '@/features/workspaces/WorkspaceRoutes'
 import { ApiError, errorMessage } from '@/lib/api'
 import { formatDate, formatDateTime } from '@/lib/format'
@@ -33,6 +34,10 @@ export function TaskPanel({ taskId, onClose }: { taskId: string; onClose: () => 
         <div className="space-y-8">
           <TaskForm detail={data} reload={async () => (await refetch()).data} onClose={onClose} />
           <Comments detail={data} />
+          <section className="space-y-4 border-t border-line pt-6">
+            <h3 className="font-semibold">{t('History')}</h3>
+            <ActivityFeed entityId={taskId} pageSize={10} linked={false} />
+          </section>
           <p className="text-sm text-ink-muted">
             {t('Created by {name} on {date}', { name: data.createdBy.fullName, date: formatDate(data.createdAt) })}
           </p>
@@ -66,6 +71,11 @@ function TaskForm({ detail, reload, onClose }: FormProps) {
     const latest = await reload()
     if (latest) form.reset(toValues(latest.task, latest.description))
   }
+
+  // Nothing typed yet, so the newer version can simply be shown.
+  useEffect(() => {
+    if (detail.isOutdated && !isDirty && !isSubmitting) void loadLatest()
+  }, [detail.isOutdated])
 
   const changeStatus = async (status: TaskStatus) => {
     await moveTask(workspace.id, task.projectId, task.id, status, null)
@@ -101,7 +111,12 @@ function TaskForm({ detail, reload, onClose }: FormProps) {
       )}
       <form noValidate className="space-y-4" onSubmit={save}>
         <FormError message={errors.root?.message} />
-        {errors.root && (
+        {detail.isOutdated && isDirty && !errors.root && (
+          <p role="status" className="rounded-lg border border-line bg-canvas px-3.5 py-2.5 text-sm">
+            {t('Someone else has just changed this task. Your changes can’t be saved on top of theirs.')}
+          </p>
+        )}
+        {(errors.root || (detail.isOutdated && isDirty)) && (
           <Button variant="quiet" onClick={loadLatest}>
             {t('Load latest version')}
           </Button>

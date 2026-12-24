@@ -1,4 +1,7 @@
+using FlowDesk.Application.Activity;
 using FlowDesk.Application.Common;
+using FlowDesk.Application.Realtime;
+using FlowDesk.Domain.Auditing;
 using FlowDesk.Domain.Workspaces;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +24,8 @@ public sealed class ChangeRoleRequestValidator : AbstractValidator<ChangeRoleReq
 }
 
 public sealed class MemberService(
-    IAppDbContext db, ITenantContext tenant, ICurrentUser currentUser, TimeProvider clock, ILogger<MemberService> logger)
+    IAppDbContext db, ITenantContext tenant, ICurrentUser currentUser, ActivityRecorder activity,
+    TimeProvider clock, ILogger<MemberService> logger)
 {
     public Task<List<MemberDto>> ListAsync(CancellationToken ct) =>
         db.WorkspaceMembers
@@ -37,7 +41,12 @@ public sealed class MemberService(
         if (!WorkspacePolicy.CanChangeRole(tenant.RequireRole(), member.Role, role))
             throw Forbidden();
 
+        var changes = new ChangeSet().Add("Role", member.Role, role);
+        if (changes.IsEmpty)
+            return;
         member.ChangeRole(role);
+        activity.Record("member.role_changed", AuditSubject.Member, userId, member.User.FullName, changes);
+        activity.Publish(RealtimeKind.Member);
         await RevokeExcessInvitationsAsync(userId, role, ct);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("User {ActorId} made {UserId} {Role} in workspace {WorkspaceId}",
@@ -59,6 +68,11 @@ public sealed class MemberService(
         foreach (var task in await db.Tasks.Where(t => t.AssigneeId == userId).ToListAsync(ct))
             task.Unassign(clock.GetUtcNow());
         db.WorkspaceMembers.Remove(member);
+        activity.Record(
+            userId == currentUser.Id ? "member.left" : "member.removed", AuditSubject.Member, userId, member.User.FullName);
+        activity.RevokeAccess(userId);
+        activity.Publish(RealtimeKind.Member);
+        activity.Publish(RealtimeKind.Project); // Their tasks are unassigned and teams are smaller.
         await RevokeExcessInvitationsAsync(userId, null, ct);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("User {ActorId} removed {UserId} from workspace {WorkspaceId}",
@@ -79,6 +93,8 @@ public sealed class MemberService(
             owner.StepDownAsOwner();
             await db.SaveChangesAsync(ct);
             successor.TakeOwnership();
+            activity.Record("member.ownership_transferred", AuditSubject.Member, userId, successor.User.FullName);
+            activity.Publish(RealtimeKind.Member);
             await db.SaveChangesAsync(ct);
         }, ct);
         logger.LogInformation("User {ActorId} transferred workspace {WorkspaceId} to {UserId}",
@@ -99,7 +115,7 @@ public sealed class MemberService(
     }
 
     private async Task<WorkspaceMember> FindAsync(Guid userId, CancellationToken ct) =>
-        await db.WorkspaceMembers.SingleOrDefaultAsync(m => m.UserId == userId, ct)
+        await db.WorkspaceMembers.Include(m => m.User).SingleOrDefaultAsync(m => m.UserId == userId, ct)
         ?? throw new NotFoundException("member_not_found", "This person is not a member of the workspace.");
 
     private static ConflictException OwnerMustTransfer() =>

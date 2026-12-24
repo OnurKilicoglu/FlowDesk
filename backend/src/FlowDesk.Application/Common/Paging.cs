@@ -43,3 +43,10 @@ public static class TextSearch
     public static string Fold(string value) =>
         throw new InvalidOperationException("Only usable inside a database query.");
 }
+
+public static class LocalTime
+{
+    /// <summary>Runs in PostgreSQL as <c>local_day</c>: the calendar date of an instant in a time zone.</summary>
+    public static DateOnly DayOf(DateTimeOffset instant, string timeZone) =>
+        throw new InvalidOperationException("Only usable inside a database query.");
+}

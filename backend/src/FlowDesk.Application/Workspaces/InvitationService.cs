@@ -1,5 +1,9 @@
+using FlowDesk.Application.Activity;
 using FlowDesk.Application.Auth;
 using FlowDesk.Application.Common;
+using FlowDesk.Application.Realtime;
+using FlowDesk.Domain.Auditing;
+using FlowDesk.Domain.Notifications;
 using FlowDesk.Domain.Users;
 using FlowDesk.Domain.Workspaces;
 using FluentValidation;
@@ -37,7 +41,7 @@ public sealed class InvitationTokenRequestValidator : AbstractValidator<Invitati
 
 public sealed class InvitationService(
     IAppDbContext db, ITenantScope tenant, ICurrentUser currentUser, ITokenService tokens,
-    TimeProvider clock, ILogger<InvitationService> logger)
+    ActivityRecorder activity, TimeProvider clock, ILogger<InvitationService> logger)
 {
     private const int ListLimit = 100;
 
@@ -75,6 +79,10 @@ public sealed class InvitationService(
             }
 
             db.WorkspaceInvitations.Add(invitation);
+            activity.Record("invitation.created", AuditSubject.Invitation, invitation.Id, null,
+                new ChangeSet().Add("Role", null, (WorkspaceRole?)role));
+            activity.Publish(RealtimeKind.Member);
+            await NotifyInvitedAsync(invitation, ct);
             await db.SaveChangesAsync(ct);
         }, ct);
 
@@ -90,6 +98,8 @@ public sealed class InvitationService(
             ?? throw new NotFoundException("invitation_not_found", "This invitation does not exist.");
         RequireMayInvite(invitation.Role);
         invitation.Revoke(clock.GetUtcNow());
+        activity.Record("invitation.revoked", AuditSubject.Invitation, invitation.Id, null);
+        activity.Publish(RealtimeKind.Member);
         await db.SaveChangesAsync(ct);
     }
 
@@ -114,6 +124,10 @@ public sealed class InvitationService(
             throw new ConflictException("already_member", "You are already a member of this workspace.");
 
         db.WorkspaceMembers.Add(invitation.Accept(currentUser.Id, clock.GetUtcNow()));
+        var name = await db.Users.Where(u => u.Id == currentUser.Id).Select(u => u.FullName).SingleAsync(ct);
+        activity.Record("member.joined", AuditSubject.Member, currentUser.Id, name,
+            new ChangeSet().Add("Role", null, (WorkspaceRole?)invitation.Role));
+        activity.Publish(RealtimeKind.Member);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("User {UserId} joined workspace {WorkspaceId}", currentUser.Id, invitation.WorkspaceId);
         return new WorkspaceDto(
@@ -135,6 +149,21 @@ public sealed class InvitationService(
             InvitationStatus.Expired => throw new GoneException("invitation_expired", "This invitation has expired."),
             _ => throw new NotFoundException("invitation_not_found", "This invitation does not exist.")
         };
+    }
+
+    /// <summary>
+    /// Only announces the invitation. It cannot be accepted from here: addresses are not verified,
+    /// so the secret link remains the proof that the right person is joining.
+    /// </summary>
+    private async Task NotifyInvitedAsync(WorkspaceInvitation invitation, CancellationToken ct)
+    {
+        var recipient = await db.Users.Where(u => u.Email == invitation.Email).Select(u => (Guid?)u.Id).SingleOrDefaultAsync(ct);
+        if (recipient is null)
+            return;
+        var workspace = await db.Workspaces.Where(w => w.Id == invitation.WorkspaceId).Select(w => w.Name).SingleAsync(ct);
+        activity.Notify(new Notification(invitation.WorkspaceId, recipient.Value, currentUser.Id,
+            NotificationType.WorkspaceInvited, workspace, invitation.Role.ToString(), null, null,
+            $"invitation:{invitation.Id}", clock.GetUtcNow()));
     }
 
     private void RequireMayInvite(WorkspaceRole role)

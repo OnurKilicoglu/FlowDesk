@@ -7,6 +7,7 @@ import { RegisterPage } from '@/features/auth/RegisterPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
 import { CustomerPage } from '@/features/customers/CustomerPage'
 import { CustomersPage } from '@/features/customers/CustomersPage'
+import { ActivityPage } from '@/features/activity/ActivityPage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { AccountPage } from '@/features/profile/AccountPage'
 import { ProjectsPage } from '@/features/projects/ProjectsPage'
@@ -46,7 +47,12 @@ export const routes: RouteObject[] = [
                 path: '/w/:slug',
                 element: <WorkspaceBoundary />,
                 children: [
-                  { index: true, element: <Navigate to="projects" replace /> },
+                  { index: true, element: <Navigate to="dashboard" replace /> },
+                  {
+                    path: 'dashboard',
+                    lazy: async () => ({ Component: (await import('@/features/dashboard/DashboardPage')).DashboardPage }),
+                  },
+                  { path: 'activity', element: <ActivityPage /> },
                   { path: 'customers', element: <CustomersPage /> },
                   { path: 'customers/:customerId', element: <CustomerPage /> },
                   { path: 'projects', element: <ProjectsPage /> },

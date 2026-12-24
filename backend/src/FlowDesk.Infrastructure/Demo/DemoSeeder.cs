@@ -94,7 +94,9 @@ public sealed class DemoSeeder(
             var task = new TaskItem(workspace.Id, project.Id, title, project.OwnerId, assignee?.Id, priority, null, now);
             task.Update(new TaskDetails(title, null, assignee?.Id, priority, null,
                 due is { } days ? today.AddDays(days) : null, labels), now);
-            task.MoveTo(status, position += TaskOrdering.Step, now);
+            // Spread over the past weeks, so the dashboard has a history to show.
+            var completedAt = status == TaskItemStatus.Done ? now.AddDays(Math.Min(0, due ?? 0)) : now;
+            task.MoveTo(status, position += TaskOrdering.Step, completedAt);
             db.Add(task);
             return task;
         }

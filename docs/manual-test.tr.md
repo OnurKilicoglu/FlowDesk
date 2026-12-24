@@ -1,10 +1,38 @@
-# Aşama 3 manuel test listesi
+# Manuel test listesi
 
 Demo hesaplar: `owner@`, `admin@`, `mert@`, `selin@flowdesk.test`. Parola `.env` dosyasındaki `DEMO_PASSWORD` değeridir.
 
+## Aşama 4: dashboard, canlı güncelleme, bildirim, geçmiş
+
+İki tarayıcı penceresi aç: birinde `owner@`, gizli pencerede `mert@` ile giriş yap.
+
+### Dashboard
+- [ ] Giriş yapınca Dashboard açılıyor; sayılar Müşteriler ve Projeler sayfalarıyla tutuyor.
+- [ ] 7, 30 ve 90 gün düğmeleri grafiği değiştiriyor; sütunların üzerine gelince değer görünüyor.
+- [ ] "Tablo olarak göster" ve "Bu sayılar nasıl hesaplanıyor?" açılıyor.
+- [ ] Bir görevi Tamamlandı'ya taşıyıp Dashboard'a dönünce sayı artıyor.
+
+### Canlı güncelleme (sayfayı yenilemeden)
+- [ ] İki pencerede aynı projeyi aç. `owner@` kart taşıyınca `mert@` penceresinde de taşınıyor.
+- [ ] Aynı sütunda sıra değişikliği, yeni görev ve proje adı değişikliği diğer pencerede görünüyor.
+- [ ] `mert@` bir görev panelini açıkken `owner@` yorum yapınca yorum panelde beliriyor.
+- [ ] `mert@` panelde başlığı değiştirip kaydetmeden, `owner@` aynı görevi kaydedince uyarı çıkıyor ve yazılan metin kaybolmuyor.
+- [ ] `docker compose stop api` sonrası "yeniden bağlanılıyor" yazısı çıkıyor; `docker compose start api` ile kendiliğinden düzeliyor.
+
+### Bildirimler
+- [ ] `owner@`, `mert@` kişisine görev atayınca zildeki sayı anında artıyor.
+- [ ] Bildirime tıklayınca ilgili görev açılıyor ve okundu oluyor; "Tümünü okundu işaretle" çalışıyor.
+- [ ] Aynı göreve art arda üç yorum tek bildirimde toplanıyor.
+- [ ] Çıkıp yeniden girince bildirimler duruyor.
+
+### Aktivite geçmişi
+- [ ] Yapılan işlemler kişi, zaman ve değişen alanlarla listeleniyor; arama ve filtreler çalışıyor.
+- [ ] `mert@` tür listesinde Üyeler ve Davetler seçeneklerini görmüyor.
+- [ ] `owner@`, test için davet ettiğin bir üyeyi çıkarınca o kişinin açık sayfası "Erişiminiz yok" ekranına dönüyor.
+
 ## Genel
 - [ ] Kendi hesabınla giriş yapınca eski workspace'lerin ve üyelerin duruyor.
-- [ ] Sol menüde Müşteriler, Projeler, Görevlerim, Üyeler, Ayarlar (yalnızca Owner) ve Hesap var.
+- [ ] Sol menüde Dashboard, Müşteriler, Projeler, Görevlerim, Üyeler, Aktivite geçmişi, Ayarlar (yalnızca Owner) ve Hesap var.
 - [ ] Dil düğmesi tüm arayüzü değiştiriyor ve sayfa yenilenince hatırlanıyor.
 - [ ] Koyu ve açık tema ile dar ekran görünümü düzgün.
 

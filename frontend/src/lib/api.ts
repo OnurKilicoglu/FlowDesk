@@ -1,6 +1,9 @@
 import { getSession, setAnonymous, setAuthenticated, type AuthResponse } from '@/features/auth/session'
 import { translate } from './i18n'
 
+/** Names this tab, so it can recognise the live updates caused by its own requests. */
+export const clientId = crypto.randomUUID?.() ?? '00000000-0000-4000-8000-' + String(Math.floor(Math.random() * 1e12)).padStart(12, '0')
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -27,6 +30,7 @@ async function send<T>(path: string, { method = 'GET', body }: RequestOptions, a
     response = await fetch(`/api${path}`, {
       method,
       headers: {
+        'X-Client-Id': clientId,
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
         ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
       },
@@ -75,11 +79,13 @@ export const publicRequest = <T>(path: string, options: RequestOptions = {}) => 
 
 /** For endpoints that need a session; renews an expired access token once and retries. */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const used = getSession().accessToken
   try {
-    return await send<T>(path, options, getSession().accessToken)
+    return await send<T>(path, options, used)
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error
-    await refreshSession()
+    // A slow answer to the old token may arrive after another request has renewed it already.
+    if (getSession().accessToken === used) await refreshSession()
     return send<T>(path, options, getSession().accessToken)
   }
 }

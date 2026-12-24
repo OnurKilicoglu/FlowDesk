@@ -4,8 +4,8 @@ export type User = { id: string; email: string; fullName: string; createdAt: str
 export type AuthResponse = { accessToken: string; accessTokenExpiresAt: string; user: User }
 
 type Session =
-  | { status: 'loading' | 'anonymous'; user?: undefined; accessToken?: undefined }
-  | { status: 'authenticated'; user: User; accessToken: string }
+  | { status: 'loading' | 'anonymous'; user?: undefined; accessToken?: undefined; expiresAt?: undefined }
+  | { status: 'authenticated'; user: User; accessToken: string; expiresAt: string }
 
 // The access token lives in memory only. Unlike localStorage, that leaves nothing for an
 // injected script to read later; the HttpOnly refresh cookie restores it after a reload.
@@ -19,8 +19,8 @@ function set(next: Session) {
 
 export const getSession = () => session
 export const setAnonymous = () => set({ status: 'anonymous' })
-export const setAuthenticated = ({ user, accessToken }: AuthResponse) =>
-  set({ status: 'authenticated', user, accessToken })
+export const setAuthenticated = ({ user, accessToken, accessTokenExpiresAt }: AuthResponse) =>
+  set({ status: 'authenticated', user, accessToken, expiresAt: accessTokenExpiresAt })
 export const setUser = (user: User) => {
   if (session.status === 'authenticated') set({ ...session, user })
 }
