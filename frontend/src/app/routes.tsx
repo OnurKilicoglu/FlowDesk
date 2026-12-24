@@ -1,25 +1,31 @@
-import { Link, Navigate, type RouteObject } from 'react-router'
+import { Navigate, type RouteObject } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { AuthLayout } from '@/components/layout/AuthLayout'
 import { RequireAnonymous, RequireAuth, SessionBoundary } from '@/features/auth/AuthGate'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
+import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
+import { MembersPage } from '@/features/members/MembersPage'
 import { AccountPage } from '@/features/profile/AccountPage'
+import { CreateWorkspacePage, OnboardingPage } from '@/features/workspaces/CreateWorkspacePage'
+import { SettingsPage } from '@/features/workspaces/SettingsPage'
+import { AccessDenied, HomeRedirect, RequireRole, WorkspaceBoundary } from '@/features/workspaces/WorkspaceRoutes'
 
 export const routes: RouteObject[] = [
   {
     element: <SessionBoundary />,
     children: [
       {
-        element: <RequireAnonymous />,
+        element: <AuthLayout />,
         children: [
           {
-            element: <AuthLayout />,
+            element: <RequireAnonymous />,
             children: [
               { path: '/login', element: <LoginPage /> },
               { path: '/register', element: <RegisterPage /> },
             ],
           },
+          { path: '/invite', element: <AcceptInvitationPage /> },
         ],
       },
       {
@@ -28,9 +34,20 @@ export const routes: RouteObject[] = [
           {
             element: <AppShell />,
             children: [
-              { path: '/', element: <Navigate to="/account" replace /> },
+              { path: '/', element: <HomeRedirect /> },
+              { path: '/onboarding', element: <OnboardingPage /> },
+              { path: '/workspaces/new', element: <CreateWorkspacePage /> },
               { path: '/account', element: <AccountPage /> },
-              { path: '*', element: <NotFound /> },
+              {
+                path: '/w/:slug',
+                element: <WorkspaceBoundary />,
+                children: [
+                  { index: true, element: <Navigate to="members" replace /> },
+                  { path: 'members', element: <MembersPage /> },
+                  { element: <RequireRole role="Owner" />, children: [{ path: 'settings', element: <SettingsPage /> }] },
+                ],
+              },
+              { path: '*', element: <AccessDenied /> },
             ],
           },
         ],
@@ -38,14 +55,3 @@ export const routes: RouteObject[] = [
     ],
   },
 ]
-
-function NotFound() {
-  return (
-    <>
-      <h1 className="text-2xl font-semibold">Page not found</h1>
-      <Link to="/" className="mt-4 inline-block font-medium text-accent hover:underline">
-        Go to your account
-      </Link>
-    </>
-  )
-}

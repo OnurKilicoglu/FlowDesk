@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using FlowDesk.API.Auth;
+using FlowDesk.Domain.Workspaces;
 using FlowDesk.Infrastructure.Persistence;
 using FlowDesk.IntegrationTests;
 using Microsoft.AspNetCore.Hosting;
@@ -67,7 +68,7 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
     {
         var tenant = new TenantContext();
         if (workspaceId is { } id)
-            tenant.Set(id);
+            tenant.Enter(id, WorkspaceRole.Owner);
         return new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(_postgres.GetConnectionString())
             .UseSnakeCaseNamingConvention()

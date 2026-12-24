@@ -5,7 +5,6 @@ using FlowDesk.Domain.Projects;
 using FlowDesk.Domain.Tasks;
 using FlowDesk.Domain.Users;
 using FlowDesk.Domain.Workspaces;
-using FlowDesk.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -128,7 +127,7 @@ public sealed class TenantDataTests(ApiFixture api)
 
         Assert.All(
             db.Model.GetEntityTypes().Where(t => typeof(ITenantOwned).IsAssignableFrom(t.ClrType)),
-            t => Assert.NotNull(t.FindDeclaredQueryFilter(AppDbContext.TenantFilter)));
+            t => Assert.NotNull(t.FindDeclaredQueryFilter(QueryFilters.Tenant)));
         Assert.False(db.Database.HasPendingModelChanges());
     }
 }

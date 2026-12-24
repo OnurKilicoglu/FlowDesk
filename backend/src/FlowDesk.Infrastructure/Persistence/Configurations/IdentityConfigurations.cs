@@ -47,6 +47,33 @@ internal sealed class WorkspaceMemberConfiguration : IEntityTypeConfiguration<Wo
         builder.HasKey(m => new { m.WorkspaceId, m.UserId });
         builder.HasOne(m => m.Workspace).WithMany(w => w.Members)
             .HasForeignKey(m => m.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+        // At most one owner. Together with the rule that an owner can only hand over, never leave
+        // or be demoted, every workspace always has exactly one.
+        builder.HasIndex(m => m.WorkspaceId).IsUnique().HasFilter("role = 'Owner'")
+            .HasDatabaseName("ix_workspace_members_single_owner");
+        // Stops a stale request from removing someone who has just become the owner.
+        builder.Property<uint>("Version").IsRowVersion();
         builder.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class WorkspaceInvitationConfiguration : IEntityTypeConfiguration<WorkspaceInvitation>
+{
+    public void Configure(EntityTypeBuilder<WorkspaceInvitation> builder)
+    {
+        builder.Property(i => i.Email).HasMaxLength(User.EmailMaxLength);
+        builder.Property(i => i.TokenHash).HasMaxLength(64);
+        builder.HasIndex(i => i.TokenHash).IsUnique();
+        builder.HasIndex(i => new { i.WorkspaceId, i.Email }).IsUnique()
+            .HasFilter("accepted_at IS NULL AND revoked_at IS NULL")
+            .HasDatabaseName("ix_workspace_invitations_single_open");
+        builder.HasIndex(i => new { i.WorkspaceId, i.CreatedAt });
+        // Two people opening the same link at once: only one update can win.
+        builder.Property<uint>("Version").IsRowVersion();
+        builder.HasOne(i => i.Workspace).WithMany()
+            .HasForeignKey(i => i.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+        // References the user, not the membership, so history survives when the inviter leaves.
+        builder.HasOne(i => i.InvitedBy).WithMany()
+            .HasForeignKey(i => i.InvitedById).OnDelete(DeleteBehavior.Restrict);
     }
 }

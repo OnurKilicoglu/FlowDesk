@@ -15,12 +15,11 @@ namespace FlowDesk.Infrastructure.Persistence;
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant)
     : DbContext(options), IAppDbContext
 {
-    public const string TenantFilter = "Tenant";
-
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<WorkspaceMember> WorkspaceMembers => Set<WorkspaceMember>();
+    public DbSet<WorkspaceInvitation> WorkspaceInvitations => Set<WorkspaceInvitation>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
@@ -59,7 +58,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     }
 
     private void ApplyTenantFilter<T>(ModelBuilder modelBuilder) where T : class, ITenantOwned =>
-        modelBuilder.Entity<T>().HasQueryFilter(TenantFilter, e => e.WorkspaceId == CurrentWorkspaceId);
+        modelBuilder.Entity<T>().HasQueryFilter(QueryFilters.Tenant, e => e.WorkspaceId == CurrentWorkspaceId);
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -76,11 +75,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
             return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+                                           { SqlState: PostgresErrorCodes.ForeignKeyViolation }
+                                           && ex.Entries.Any(e => e.State == EntityState.Deleted))
+        {
+            throw new ConflictException("in_use", "This record is still in use and cannot be removed.");
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
                                            { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // Pre-checks give nicer messages; the index is what actually closes the race.
             throw new ConflictException("duplicate", "A record with the same unique value already exists.");
         }
+    }
+
+    public async Task InTransactionAsync(Func<Task> work, CancellationToken cancellationToken)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        await work();
+        await transaction.CommitAsync(cancellationToken);
     }
 
     /// <summary>Query filters only protect reads; this stops writes that leave the current tenant.</summary>

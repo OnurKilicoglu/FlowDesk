@@ -3,6 +3,7 @@ using System.Text.Json;
 using FlowDesk.Application.Common;
 using FlowDesk.Domain.Common;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -49,6 +50,11 @@ internal sealed class ApiExceptionHandler(
         var (status, code, detail) = exception switch
         {
             UnauthorizedException e => (StatusCodes.Status401Unauthorized, e.Code, e.Message),
+            ForbiddenException e => (StatusCodes.Status403Forbidden, e.Code, e.Message),
+            NotFoundException e => (StatusCodes.Status404NotFound, e.Code, e.Message),
+            GoneException e => (StatusCodes.Status410Gone, e.Code, e.Message),
+            DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "changed_meanwhile",
+                "This was changed by someone else at the same time. Reload and try again."),
             ConflictException e => (StatusCodes.Status409Conflict, e.Code, e.Message),
             TooManyAttemptsException e => (StatusCodes.Status429TooManyRequests, e.Code, e.Message),
             DomainException e => (StatusCodes.Status400BadRequest, "rule_violated", e.Message),

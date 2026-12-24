@@ -4,12 +4,12 @@
 
 A multi-tenant B2B workspace for customers, projects and tasks, built with ASP.NET Core 10, React and PostgreSQL.
 
-**Status: stage 1 of 5.** Authentication, account management and the full data model work. Everything marked "planned" below does not exist yet.
+**Status: stage 2 of 5.** Accounts, workspaces, members, roles and invitations work. Everything marked "planned" below does not exist yet.
 
 | Stage | Scope | State |
 |---|---|---|
 | 1 | Architecture, data model, Docker, authentication, account page | Done |
-| 2 | Workspaces, tenant resolution, roles | Planned |
+| 2 | Workspaces, tenant resolution, roles, invitations | Done |
 | 3 | Customers, projects, Kanban tasks | Planned |
 | 4 | Dashboard, real-time notifications, audit log | Planned |
 | 5 | Demo data, screenshots, security review | Planned |
@@ -23,6 +23,19 @@ You need Docker.
 3. Open http://localhost:8081 and create an account.
 
 Swagger UI is at http://localhost:5080/swagger. Database migrations run when the API starts.
+
+## Roles
+
+| | Owner | Admin | Member |
+|---|---|---|---|
+| See the workspace and its members | Yes | Yes | Yes |
+| Leave the workspace | After transferring it | Yes | Yes |
+| Invite and remove members | Yes | Yes | No |
+| Invite and remove admins | Yes | No | No |
+| Change roles | Yes | No | No |
+| Rename the workspace, transfer ownership | Yes | No | No |
+
+A workspace always has exactly one owner. To try it with two people, invite an email address, copy the link and open it in a private window. FlowDesk sends no email.
 
 ## Develop
 
@@ -73,8 +86,11 @@ Integration tests run the real API against throwaway PostgreSQL and Redis contai
 ## Known limits
 
 - Email addresses are not verified and there is no password reset, because the project sends no email.
-- An access token stays valid until it expires (15 minutes at most), even after signing out or changing the password. Refresh tokens are revoked immediately.
+- An access token stays valid until it expires (15 minutes at most), even after signing out or changing the password. Refresh tokens are revoked immediately, and so is access to a workspace, because membership is checked on every request.
 - Failed logins are limited per account and address. An attacker using many addresses against one account is only slowed down.
+- While Redis is unreachable, failed logins are counted in the memory of each API instance. The limit then applies per instance and resets on restart.
+- Because emails are not verified, an invitation proves only that someone has the link and an account with the invited address.
+- Workspaces cannot be deleted yet. Role and membership changes are written to the application log; the audit log screen is stage 4.
 - Migrating at startup suits a single API instance. Run migrations as a separate deployment step when scaling out.
 - TLS is expected to end at a proxy in front of the containers.
 

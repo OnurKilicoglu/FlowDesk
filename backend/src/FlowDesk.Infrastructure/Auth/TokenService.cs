@@ -39,10 +39,10 @@ public sealed class TokenService(IOptions<JwtOptions> options, TimeProvider cloc
         return new AccessToken(value, expiresAt);
     }
 
-    public string GenerateRefreshToken() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
+    public string GenerateSecret() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
 
     // A fast hash is sufficient: the input is 256 random bits, not a guessable password.
-    public string HashRefreshToken(string token) =>
+    public string HashSecret(string token) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     public static SymmetricSecurityKey CreateKey(JwtOptions options) =>

@@ -35,6 +35,8 @@ public sealed partial class Workspace : Entity
         return workspace;
     }
 
+    public void Rename(string name) => Name = Guard.Required(name, NameMaxLength, "Workspace name");
+
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
     private static partial Regex SlugPattern();
 }

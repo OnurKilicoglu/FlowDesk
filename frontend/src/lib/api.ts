@@ -13,6 +13,9 @@ export class ApiError extends Error {
   }
 }
 
+export const errorMessage = (error: unknown) =>
+  error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
+
 type RequestOptions = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown }
 
 async function send<T>(path: string, { method = 'GET', body }: RequestOptions, accessToken?: string): Promise<T> {

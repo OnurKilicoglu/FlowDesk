@@ -1,19 +1,38 @@
-import { LogOut, Moon, Sun, UserRound } from 'lucide-react'
-import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { LogOut, Menu, Moon, Settings, Sun, UserRound, UsersRound, X, type LucideIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useMatch } from 'react-router'
 import { toast } from '@/components/ui/toast'
 import { logout } from '@/features/auth/api'
 import { useSession } from '@/features/auth/session'
+import { pickWorkspace, useWorkspaces } from '@/features/workspaces/api'
+import { WorkspaceSwitcher } from '@/features/workspaces/WorkspaceSwitcher'
 import { useTheme } from '@/lib/theme'
 import { Logo } from './Logo'
 
 const item =
-  'flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm font-medium text-[#c3cfe6] hover:bg-white/8 hover:text-white'
+  'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm font-medium text-[#c3cfe6] hover:bg-white/8 hover:text-white'
+
+function NavItem({ to, icon: Icon, label }: { to: string; icon: LucideIcon; label: string }) {
+  return (
+    <NavLink to={to} className={({ isActive }) => `${item} ${isActive ? 'bg-white/12 text-white' : ''}`}>
+      <Icon aria-hidden className="size-5" />
+      {label}
+    </NavLink>
+  )
+}
 
 export function AppShell() {
   const { user } = useSession()
   const { isDark, toggle } = useTheme()
   const [leaving, setLeaving] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const { pathname } = useLocation()
+  const slug = useMatch('/w/:slug/*')?.params.slug
+  const { data: workspaces = [] } = useWorkspaces()
+  // Outside a workspace (on the account page, say) the navigation keeps pointing at the last one.
+  const current = slug ? workspaces.find((w) => w.slug === slug) : pickWorkspace(workspaces)
+
+  useEffect(() => setMenuOpen(false), [pathname])
 
   const signOut = () => {
     setLeaving(true)
@@ -28,27 +47,41 @@ export function AppShell() {
       <a href="#content" className="sr-only z-10 bg-surface p-3 focus:not-sr-only focus:absolute">
         Skip to content
       </a>
-      <header className="on-navy flex items-center gap-1 bg-sidebar px-4 py-2 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:flex-col md:items-stretch md:p-4">
-        <div className="mr-auto md:mr-0 md:px-3 md:pt-2 md:pb-6">
+      <header className="on-navy bg-sidebar p-3 md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:flex-col md:p-4">
+        <div className="flex items-center justify-between px-1 md:px-3 md:pt-2 md:pb-6">
           <Logo />
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls="menu"
+            aria-label="Menu"
+            onClick={() => setMenuOpen(!menuOpen)}
+            className="cursor-pointer rounded-lg p-3 text-white hover:bg-white/8 md:hidden"
+          >
+            {menuOpen ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
+          </button>
         </div>
-        <nav aria-label="Main" className="md:flex-1">
-          <NavLink to="/account" className={({ isActive }) => `${item} ${isActive ? 'bg-white/12 text-white' : ''}`}>
-            <UserRound aria-hidden className="size-5" />
-            <span className="sr-only md:not-sr-only">Account</span>
-          </NavLink>
-        </nav>
-        <button type="button" onClick={toggle} className={item}>
-          {isDark ? <Sun aria-hidden className="size-5" /> : <Moon aria-hidden className="size-5" />}
-          <span className="sr-only md:not-sr-only">{isDark ? 'Light mode' : 'Dark mode'}</span>
-        </button>
-        <button type="button" onClick={signOut} disabled={leaving} className={item}>
-          <LogOut aria-hidden className="size-5" />
-          <span className="sr-only md:not-sr-only">Sign out</span>
-        </button>
-        <div className="hidden border-t border-white/12 px-3 pt-4 text-sm md:mt-3 md:block">
-          <p className="truncate font-medium text-white">{user?.fullName}</p>
-          <p className="truncate text-[#9fb0d0]">{user?.email}</p>
+        <div id="menu" className={`${menuOpen ? 'flex' : 'hidden'} flex-col gap-1 pt-3 md:flex md:flex-1 md:pt-0`}>
+          {workspaces.length > 0 && <WorkspaceSwitcher current={current} workspaces={workspaces} />}
+          <nav aria-label="Main" className="mt-3 flex flex-col gap-1 md:flex-1">
+            {current && <NavItem to={`/w/${current.slug}/members`} icon={UsersRound} label="Members" />}
+            {current?.role === 'Owner' && (
+              <NavItem to={`/w/${current.slug}/settings`} icon={Settings} label="Settings" />
+            )}
+            <NavItem to="/account" icon={UserRound} label="Account" />
+          </nav>
+          <button type="button" onClick={toggle} className={item}>
+            {isDark ? <Sun aria-hidden className="size-5" /> : <Moon aria-hidden className="size-5" />}
+            {isDark ? 'Light mode' : 'Dark mode'}
+          </button>
+          <button type="button" onClick={signOut} disabled={leaving} className={item}>
+            <LogOut aria-hidden className="size-5" />
+            Sign out
+          </button>
+          <div className="mt-2 border-t border-white/12 px-3 pt-3 text-sm">
+            <p className="truncate font-medium text-white">{user?.fullName}</p>
+            <p className="truncate text-[#9fb0d0]">{user?.email}</p>
+          </div>
         </div>
       </header>
       <main id="content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-8 outline-none md:px-10">

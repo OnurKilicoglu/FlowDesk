@@ -8,6 +8,7 @@ namespace FlowDesk.API.Auth;
 
 [ApiController]
 [AllowAnonymous]
+[RejectCrossOrigin]
 [Route("api/auth")]
 [Produces("application/json")]
 public sealed class AuthController(AuthService auth) : ControllerBase

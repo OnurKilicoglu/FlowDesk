@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui/Button'
 import { refreshSession } from '@/lib/api'
+import { queryClient } from '@/lib/queryClient'
 import { useSession } from './session'
 
 /** Restores the session from the refresh cookie before any route decides who is signed in. */
@@ -18,6 +19,11 @@ export function SessionBoundary() {
     if (status === 'loading') restore()
     // Only on first load; later renewals happen inside the API client.
   }, [])
+
+  // Cached data belongs to whoever was signed in; the next user must never see it.
+  useEffect(() => {
+    if (status === 'anonymous') queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'invitation' })
+  }, [status])
 
   if (status !== 'loading') return <Outlet />
   if (failed) {
@@ -42,7 +48,7 @@ export function SessionBoundary() {
 export function RequireAuth() {
   const { status } = useSession()
   const location = useLocation()
-  return status === 'authenticated' ? <Outlet /> : <Navigate to="/login" replace state={{ from: location.pathname }} />
+  return status === 'authenticated' ? <Outlet /> : <Navigate to="/login" replace state={{ from: location.pathname + location.hash }} />
 }
 
 export function RequireAnonymous() {

@@ -8,10 +8,10 @@ import { register } from './api'
 import { registerSchema } from './schemas'
 
 export function RegisterPage() {
-  const { state } = useLocation()
+  const state = useLocation().state as { email?: string } | null
   const form = useForm({
     resolver: zodResolver(registerSchema),
-    defaultValues: { fullName: '', email: '', password: '' },
+    defaultValues: { fullName: '', email: state?.email ?? '', password: '' },
   })
   const { errors, isSubmitting } = form.formState
 

@@ -20,8 +20,9 @@ public enum PasswordCheck
 public interface ITokenService
 {
     AccessToken CreateAccessToken(User user);
-    string GenerateRefreshToken();
-    string HashRefreshToken(string token);
+    /// <summary>A random URL-safe secret. Only its hash may be stored.</summary>
+    string GenerateSecret();
+    string HashSecret(string secret);
     TimeSpan RefreshTokenLifetime { get; }
 }
 

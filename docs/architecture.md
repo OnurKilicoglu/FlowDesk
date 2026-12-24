@@ -26,6 +26,8 @@ erDiagram
     USER ||--o{ REFRESH_TOKEN : "signs in with"
     USER ||--o{ WORKSPACE_MEMBER : "belongs through"
     WORKSPACE ||--|{ WORKSPACE_MEMBER : has
+    WORKSPACE ||--o{ WORKSPACE_INVITATION : "is offered by"
+    USER ||--o{ WORKSPACE_INVITATION : creates
     WORKSPACE ||--o{ CUSTOMER : owns
     WORKSPACE ||--o{ PROJECT : owns
     WORKSPACE ||--o{ AUDIT_LOG : records
@@ -62,7 +64,18 @@ erDiagram
     WORKSPACE_MEMBER {
         uuid workspace_id PK
         uuid user_id PK
+        varchar role "one Owner per workspace"
+    }
+    WORKSPACE_INVITATION {
+        uuid id PK
+        uuid workspace_id FK
+        varchar email "one open per workspace"
         varchar role
+        varchar token_hash UK
+        uuid invited_by_id FK
+        timestamptz expires_at
+        timestamptz accepted_at
+        timestamptz revoked_at
     }
     CUSTOMER {
         uuid id PK
@@ -116,15 +129,56 @@ erDiagram
 
 ## Tenant isolation
 
-All tenants share one schema. Three independent mechanisms keep them apart:
+All tenants share one schema. Four mechanisms keep them apart:
 
-1. **Reads.** A global query filter limits every tenant-owned entity to the current workspace. It is attached by interface (`ITenantOwned`), so a new entity gets it automatically. With no workspace resolved, queries return nothing.
-2. **Writes.** `SaveChanges` throws when a row belongs to a different workspace than the current one.
-3. **Database.** References between tenant-owned tables are composite foreign keys on `(workspace_id, id)`. PostgreSQL rejects a project in workspace A that points at a customer in workspace B, even if the application code is wrong.
+1. **Entry.** The workspace id in the URL is only a claim. `[RequireWorkspaceRole]` looks up the caller's membership in the database on every request and opens the tenant only if it exists. A test asserts that every workspace endpoint carries the attribute.
+2. **Reads.** A global query filter limits every tenant-owned entity to the current workspace. It is attached by interface (`ITenantOwned`), so a new entity gets it automatically. With no workspace resolved, queries return nothing.
+3. **Writes.** `SaveChanges` throws when a row belongs to a different workspace than the current one.
+4. **Database.** References between tenant-owned tables are composite foreign keys on `(workspace_id, id)`. PostgreSQL rejects a project in workspace A that points at a customer in workspace B, even if the application code is wrong.
 
-Resolving the workspace from a request, by checking membership in the database, is stage 2. Until then no endpoint exposes tenant data.
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant F as RequireWorkspaceRole
+    participant D as PostgreSQL
+    participant S as Service
+    C->>F: GET /api/workspaces/{id}/members
+    F->>D: role of this user in {id}?
+    alt not a member, or no such workspace
+        F-->>C: 404 (same answer for both)
+    else role too low
+        F-->>C: 403
+    else allowed
+        F->>S: tenant opened for this request
+        S->>D: query, filtered to {id}
+        S-->>C: 200
+    end
+```
+
+The query filter is bypassed in exactly three places, where no tenant can be known yet: checking membership, listing one's own workspaces, and finding an invitation by its secret token.
 
 A schema or database per tenant would isolate more strongly, but each migration and connection pool would multiply with the number of customers.
+
+## Roles and membership
+
+`WorkspacePolicy` in the domain layer holds the rules; the web app repeats them only to hide controls that would be refused.
+
+| Decision | Reason |
+|---|---|
+| Roles are read per request, not stored in the JWT | A demotion or removal applies to the very next request, at the cost of one primary key lookup. |
+| Nobody manages people at or above their own level | An admin cannot create another admin, so no one can hand out a privilege they lack the right to give. |
+| Exactly one owner | A partial unique index forbids a second. Owners can neither leave nor be demoted, only transfer, so there is never none. |
+| `xmin` concurrency token on memberships | Without it, removing a member while ownership is being transferred to them could leave the workspace ownerless. A test races these operations. |
+| Workspace and first owner in one `SaveChanges` | They are inserted in one transaction, so no ownerless workspace can appear. |
+| Random suffix on every slug | Avoids a race for popular names and does not reveal that a name is taken. |
+
+## Invitations
+
+- The token has 256 random bits. The database stores its SHA-256 hash, and the API returns the token once.
+- The link carries it in the URL fragment (`/invite#token`). Browsers do not send fragments, so it stays out of access logs and `Referer` headers.
+- An invitation is bound to an email address, valid for 7 days and usable once. Two simultaneous attempts are settled by a concurrency token.
+- Inviting an address again revokes its earlier link.
+- When an inviter is removed or demoted, their open invitations that they could no longer create are revoked.
 
 ## Authentication
 
@@ -149,11 +203,12 @@ sequenceDiagram
 | Decision | Reason |
 |---|---|
 | Access token in memory, refresh token in an HttpOnly cookie | Injected script finds no long-lived credential to steal. `SameSite=Strict` and the `/api/auth` path keep the cookie off cross-site requests. |
+| `Sec-Fetch-Site` check on the auth endpoints | `SameSite` treats other subdomains, and other ports on localhost, as the same site. Other endpoints need a bearer token, which a forged request cannot carry. |
 | Rotation with reuse detection | A stolen refresh token works at most until either party uses it again. |
 | `xmin` as concurrency token on refresh tokens | Of two simultaneous refreshes, only one can succeed. The browser serializes its own calls with a Web Lock. |
 | Absolute session lifetime | Rotating keeps the original expiry, so a session ends 14 days after login. |
 | No roles in the JWT | Roles belong to a workspace and must change immediately, so they are read from the database. |
-| Failed logins counted in Redis per account and address | The count is shared between API instances, and an attacker cannot lock the owner out from another address. If Redis is down, logins continue and the per-address limiter still applies. |
+| Failed logins counted in Redis per account and address | The count is shared between API instances, and an attacker cannot lock the owner out from another address. If Redis is down, each instance counts in memory instead: logins keep working and the limit becomes weaker, not absent. |
 | Unknown accounts verify against a decoy hash | Response time does not reveal which emails are registered at login. Registration does reveal it, because without email delivery there is no other way to report a duplicate. |
 
 ## Deliberately left out

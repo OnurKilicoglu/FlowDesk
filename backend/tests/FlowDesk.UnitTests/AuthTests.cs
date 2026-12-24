@@ -31,11 +31,11 @@ public sealed class AuthTests
     [Fact]
     public void Refresh_tokens_are_unique_and_stored_as_a_different_value()
     {
-        var token = Tokens.GenerateRefreshToken();
+        var token = Tokens.GenerateSecret();
 
-        Assert.NotEqual(token, Tokens.GenerateRefreshToken());
-        Assert.NotEqual(token, Tokens.HashRefreshToken(token));
-        Assert.Equal(Tokens.HashRefreshToken(token), Tokens.HashRefreshToken(token));
+        Assert.NotEqual(token, Tokens.GenerateSecret());
+        Assert.NotEqual(token, Tokens.HashSecret(token));
+        Assert.Equal(Tokens.HashSecret(token), Tokens.HashSecret(token));
     }
 
     [Fact]

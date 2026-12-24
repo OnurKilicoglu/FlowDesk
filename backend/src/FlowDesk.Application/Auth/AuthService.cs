@@ -72,8 +72,8 @@ public sealed class AuthService(
         if (!current.IsUsable(now))
             throw SessionExpired();
 
-        var raw = tokens.GenerateRefreshToken();
-        var next = current.Rotate(tokens.HashRefreshToken(raw), now);
+        var raw = tokens.GenerateSecret();
+        var next = current.Rotate(tokens.HashSecret(raw), now);
         db.RefreshTokens.Add(next);
 
         try
@@ -102,7 +102,7 @@ public sealed class AuthService(
         if (string.IsNullOrEmpty(rawToken))
             return null;
 
-        var hash = tokens.HashRefreshToken(rawToken);
+        var hash = tokens.HashSecret(rawToken);
         return await db.RefreshTokens.Include(t => t.User).SingleOrDefaultAsync(t => t.TokenHash == hash, ct);
     }
 

@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from '@/lib/zod'
 import { Button } from '@/components/ui/Button'
+import { Section } from '@/components/ui/Section'
 import { FormError, TextField } from '@/components/ui/TextField'
 import { toast } from '@/components/ui/toast'
 import { fullName, newPassword } from '@/features/auth/schemas'
@@ -28,15 +28,6 @@ export function AccountPage() {
       <ProfileForm user={user} />
       <PasswordForm />
     </div>
-  )
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="rounded-xl border border-line bg-surface p-6">
-      <h2 className="mb-5 text-lg font-semibold">{title}</h2>
-      {children}
-    </section>
   )
 }
 

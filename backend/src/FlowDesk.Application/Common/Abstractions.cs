@@ -1,4 +1,5 @@
 using FlowDesk.Domain.Users;
+using FlowDesk.Domain.Workspaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace FlowDesk.Application.Common;
@@ -11,7 +12,23 @@ public interface IAppDbContext
 {
     DbSet<User> Users { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<Workspace> Workspaces { get; }
+    DbSet<WorkspaceMember> WorkspaceMembers { get; }
+    DbSet<WorkspaceInvitation> WorkspaceInvitations { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Runs work that needs several saves as one unit: everything commits or nothing does.</summary>
+    Task InTransactionAsync(Func<Task> work, CancellationToken cancellationToken);
+}
+
+public static class QueryFilters
+{
+    /// <summary>
+    /// Ignoring this filter crosses tenant boundaries. It is legitimate only where no tenant
+    /// can be known yet: listing one's own workspaces, checking membership, and looking up an
+    /// invitation by its secret token.
+    /// </summary>
+    public const string Tenant = "Tenant";
 }
 
 /// <summary>
@@ -21,6 +38,24 @@ public interface IAppDbContext
 public interface ITenantContext
 {
     Guid? WorkspaceId { get; }
+
+    /// <summary>The current user's role there, read from the database for this request.</summary>
+    WorkspaceRole? Role { get; }
+}
+
+/// <summary>Opens the tenant for the rest of the request. Call only after access has been verified.</summary>
+public interface ITenantScope : ITenantContext
+{
+    void Enter(Guid workspaceId, WorkspaceRole role);
+}
+
+public static class TenantContextExtensions
+{
+    public static Guid RequireWorkspaceId(this ITenantContext tenant) =>
+        tenant.WorkspaceId ?? throw new InvalidOperationException("No workspace has been resolved for this request.");
+
+    public static WorkspaceRole RequireRole(this ITenantContext tenant) =>
+        tenant.Role ?? throw new InvalidOperationException("No workspace has been resolved for this request.");
 }
 
 public interface ICurrentUser

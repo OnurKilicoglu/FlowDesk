@@ -11,7 +11,8 @@ namespace FlowDesk.Infrastructure.Auth;
 /// cannot lock the real owner out from elsewhere. Redis keeps the count shared between
 /// API instances and expires it on its own.
 /// </summary>
-public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, ILogger<RedisLoginThrottle> logger) : ILoginThrottle
+public sealed class RedisLoginThrottle(
+    IConnectionMultiplexer redis, InMemoryLoginCounter fallback, ILogger<RedisLoginThrottle> logger) : ILoginThrottle
 {
     public const int MaxAttempts = 5;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
@@ -25,33 +26,36 @@ public sealed class RedisLoginThrottle(IConnectionMultiplexer redis, ILogger<Red
 
     public async Task<TimeSpan?> RegisterAttemptAsync(string email, string clientIp)
     {
+        var key = Key(email, clientIp);
         try
         {
             var result = (long[])(await redis.GetDatabase().ScriptEvaluateAsync(
-                IncrementScript, [Key(email, clientIp)], [(long)Window.TotalSeconds]))!;
+                IncrementScript, [key], [(long)Window.TotalSeconds]))!;
             return result[0] > MaxAttempts ? TimeSpan.FromSeconds(Math.Max(1, result[1])) : null;
         }
         catch (Exception ex) when (ex is RedisException or TimeoutException)
         {
-            // Fail open: a cache outage must not block every login. The per-IP limiter still applies.
-            logger.LogWarning(ex, "Login throttle unavailable");
-            return null;
+            // A cache outage must neither block every login nor lift the limit.
+            logger.LogWarning(ex, "Redis unavailable, counting login attempts in memory");
+            return fallback.Register(key, MaxAttempts, Window);
         }
     }
 
     public async Task ResetAsync(string email, string clientIp)
     {
+        var key = Key(email, clientIp);
+        fallback.Reset(key);
         try
         {
-            await redis.GetDatabase().KeyDeleteAsync(Key(email, clientIp));
+            await redis.GetDatabase().KeyDeleteAsync(key);
         }
         catch (Exception ex) when (ex is RedisException or TimeoutException)
         {
-            logger.LogWarning(ex, "Login throttle unavailable");
+            logger.LogWarning(ex, "Redis unavailable, login counter was reset in memory only");
         }
     }
 
     // Hashed so that no email address or IP is stored in Redis.
-    private static RedisKey Key(string email, string clientIp) =>
+    private static string Key(string email, string clientIp) =>
         "login-attempts:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{email}|{clientIp}")));
 }

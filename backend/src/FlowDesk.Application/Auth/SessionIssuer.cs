@@ -8,9 +8,9 @@ public sealed class SessionIssuer(IAppDbContext db, ITokenService tokens, TimePr
 {
     public AuthSession Start(User user)
     {
-        var raw = tokens.GenerateRefreshToken();
+        var raw = tokens.GenerateSecret();
         var token = RefreshToken.StartFamily(
-            user.Id, tokens.HashRefreshToken(raw), clock.GetUtcNow(), tokens.RefreshTokenLifetime);
+            user.Id, tokens.HashSecret(raw), clock.GetUtcNow(), tokens.RefreshTokenLifetime);
         db.RefreshTokens.Add(token);
         return new AuthSession(UserDto.From(user), tokens.CreateAccessToken(user), raw, token.ExpiresAt);
     }

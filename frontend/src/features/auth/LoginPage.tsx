@@ -8,8 +8,8 @@ import { login } from './api'
 import { loginSchema } from './schemas'
 
 export function LoginPage() {
-  const { state } = useLocation()
-  const form = useForm({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } })
+  const state = useLocation().state as { email?: string } | null
+  const form = useForm({ resolver: zodResolver(loginSchema), defaultValues: { email: state?.email ?? '', password: '' } })
   const { errors, isSubmitting } = form.formState
 
   return (

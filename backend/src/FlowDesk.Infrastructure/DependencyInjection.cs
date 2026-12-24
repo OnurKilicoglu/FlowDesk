@@ -22,6 +22,7 @@ public static class DependencyInjection
 
         services.AddScoped<TenantContext>();
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+        services.AddScoped<ITenantScope>(sp => sp.GetRequiredService<TenantContext>());
         services.AddDbContext<AppDbContext>((sp, options) => options
             .UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Database"))
             .UseSnakeCaseNamingConvention());
@@ -54,6 +55,7 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<ITokenService, TokenService>();
         services.AddSingleton<IPasswordService, PasswordService>();
+        services.AddSingleton<InMemoryLoginCounter>();
         services.AddSingleton<ILoginThrottle, RedisLoginThrottle>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

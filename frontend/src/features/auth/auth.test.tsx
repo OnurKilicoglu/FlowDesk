@@ -1,24 +1,18 @@
-import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { routes } from '@/app/routes'
 import { request } from '@/lib/api'
+import { open, problem } from '@/test/app'
 import { server } from '@/test/server'
 import { setAnonymous, setAuthenticated } from './session'
 
 const user = { id: '1', email: 'ada@example.test', fullName: 'Ada Demo', createdAt: '2026-01-01T00:00:00Z' }
 const session = (accessToken = 'token-1') => ({ accessToken, accessTokenExpiresAt: '2026-01-01T00:15:00Z', user })
-const problem = (status: number, code: string, detail: string, extra = {}) =>
-  HttpResponse.json({ status, code, detail, ...extra }, { status })
 
-function open(path: string) {
-  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />)
-  return userEvent.setup()
-}
-
-beforeEach(() => setAnonymous())
+beforeEach(() => {
+  setAnonymous()
+  server.use(http.get('/api/workspaces', () => HttpResponse.json([])))
+})
 
 describe('signing in', () => {
   it('returns to the page that required a session', async () => {

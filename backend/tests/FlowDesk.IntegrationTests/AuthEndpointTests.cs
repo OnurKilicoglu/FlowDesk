@@ -159,6 +159,54 @@ public sealed class AuthEndpointTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Failed_logins_stay_limited_while_redis_is_down()
+    {
+        await using var degraded = api.WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:Redis", "127.0.0.1:1"));
+        var client = degraded.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        });
+        var email = ApiFixture.NewEmail();
+        await ApiFixture.RegisterAsync(client, email);
+
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(client, email, "wrong-password")).StatusCode);
+
+        await AssertProblemAsync(await LoginAsync(client, email, ApiFixture.Password),
+            HttpStatusCode.TooManyRequests, "too_many_attempts");
+        Assert.Equal("Degraded", await client.GetStringAsync("/health/ready", Ct));
+    }
+
+    [Theory]
+    [InlineData("same-site", "http://localhost:8080", HttpStatusCode.Forbidden)]
+    [InlineData("cross-site", "https://evil.example", HttpStatusCode.Forbidden)]
+    [InlineData("cross-site", null, HttpStatusCode.Forbidden)]
+    [InlineData("same-origin", "https://localhost", HttpStatusCode.OK)]
+    [InlineData("cross-site", "https://allowed.example", HttpStatusCode.OK)]
+    public async Task Refresh_cookie_is_only_honoured_for_trusted_origins(
+        string site, string? origin, HttpStatusCode expected)
+    {
+        await using var app = api.WithWebHostBuilder(
+            b => b.UseSetting("Cors:AllowedOrigins:0", "https://allowed.example"));
+        var client = app.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"), HandleCookies = false
+        });
+        var token = CookieValue(await RegisterRawAsync(client, ApiFixture.NewEmail()));
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/refresh");
+        request.Headers.Add("Cookie", $"{CookieName}={token}");
+        request.Headers.Add("Sec-Fetch-Site", site);
+        if (origin is not null)
+            request.Headers.Add("Origin", origin);
+
+        Assert.Equal(expected, (await client.SendAsync(request, Ct)).StatusCode);
+
+        // A refused request must not have used up the token.
+        if (expected == HttpStatusCode.Forbidden)
+            Assert.Equal(HttpStatusCode.OK, (await RefreshAsync(client, token)).StatusCode);
+    }
+
+    [Fact]
     public async Task Refresh_rotates_and_reusing_the_old_token_revokes_the_session()
     {
         var client = api.NewClient(handleCookies: false);

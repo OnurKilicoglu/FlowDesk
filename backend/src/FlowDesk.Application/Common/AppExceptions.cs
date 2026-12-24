@@ -11,6 +11,13 @@ public abstract class AppException(string code, string message) : Exception(mess
 
 public sealed class UnauthorizedException(string code, string message) : AppException(code, message);
 
+public sealed class ForbiddenException(string code, string message) : AppException(code, message);
+
+public sealed class NotFoundException(string code, string message) : AppException(code, message);
+
+/// <summary>The resource existed but can never be used again.</summary>
+public sealed class GoneException(string code, string message) : AppException(code, message);
+
 public sealed class ConflictException(string code, string message) : AppException(code, message);
 
 public sealed class TooManyAttemptsException(TimeSpan retryAfter)
