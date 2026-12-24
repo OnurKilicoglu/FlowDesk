@@ -32,7 +32,10 @@ public sealed class TasksController(TaskService tasks) : ControllerBase
     [ProducesResponseType<TaskDetailDto>(StatusCodes.Status200OK)]
     public Task<TaskDetailDto> Get(Guid workspaceId, Guid taskId, CancellationToken ct) => tasks.GetAsync(taskId, ct);
 
-    /// <summary>Adds a task at the bottom of its column.</summary>
+    /// <summary>
+    /// Adds a task at the bottom of its column. Only admins, the owner and the project lead may set an
+    /// assignee; for others the request is refused with 403.
+    /// </summary>
     [HttpPost("projects/{projectId:guid}/tasks")]
     [ProducesResponseType<TaskDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -43,7 +46,10 @@ public sealed class TasksController(TaskService tasks) : ControllerBase
         return CreatedAtAction(nameof(Get), new { workspaceId, taskId = task.Id }, task);
     }
 
-    /// <summary>Replaces the details of a task. Refused with 409 when it changed since <c>version</c>.</summary>
+    /// <summary>
+    /// Replaces the details of a task. Refused with 409 when it changed since <c>version</c>, and with 403
+    /// when someone other than an admin, the owner or the project lead changes the assignee.
+    /// </summary>
     [HttpPut("tasks/{taskId:guid}")]
     [ProducesResponseType<TaskDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]

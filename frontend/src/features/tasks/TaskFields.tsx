@@ -52,14 +52,28 @@ export const toInput = (values: TaskValues): TaskInput => ({
   labels: splitLabels(values.labels),
 })
 
-export function TaskFields({ form, team }: { form: UseFormReturn<TaskValues>; team: Person[] }) {
+type Props = {
+  form: UseFormReturn<TaskValues>
+  team: Person[]
+  /** Who may change the assignee is decided by the server; others see it without being able to edit. */
+  canAssign: boolean
+}
+
+export function TaskFields({ form, team, canAssign }: Props) {
   const { errors } = form.formState
   return (
     <>
       <TextField label={t('Title')} error={errors.title?.message} {...form.register('title')} />
       <TextArea label={t('Description')} error={errors.description?.message} {...form.register('description')} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField label={t('Assignee')} error={errors.assigneeId?.message} {...form.register('assigneeId')}>
+        {/* Not registered as disabled: react-hook-form would then submit it as empty. */}
+        <SelectField
+          label={t('Assignee')}
+          error={errors.assigneeId?.message}
+          {...(canAssign
+            ? form.register('assigneeId')
+            : { disabled: true, value: form.getValues('assigneeId'), title: t('Only an admin, the owner or the project lead can assign tasks.') })}
+        >
           <option value="">{t('Unassigned')}</option>
           {team.map((p) => (
             <option key={p.id} value={p.id}>

@@ -417,6 +417,8 @@ export const tr = {
   'Choose at most 200 people.': 'En fazla 200 kişi seçin.',
   'This task does not exist.': 'Böyle bir görev yok.',
   'This task is archived. Restore it first.': 'Bu görev arşivlenmiş. Önce geri yükleyin.',
+  'Only an admin, the owner or the project lead can assign tasks.':
+    'Görevleri yalnızca yönetici, sahip veya proje sorumlusu atayabilir.',
   'Choose someone from the project team.': 'Proje ekibinden birini seçin.',
   'The due date cannot be before the start date.': 'Bitiş tarihi başlangıçtan önce olamaz.',
   'Use at most 8 labels of up to 30 characters.': 'En fazla 8 etiket kullanın; her biri en fazla 30 karakter olabilir.',

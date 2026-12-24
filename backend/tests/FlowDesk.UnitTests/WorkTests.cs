@@ -18,6 +18,9 @@ public sealed class WorkTests
         Assert.False(ProjectPolicy.CanAdminister(Member));
         Assert.True(ProjectPolicy.CanManage(Member, isLead: true));
         Assert.False(ProjectPolicy.CanManage(Member, isLead: false));
+        Assert.True(ProjectPolicy.CanAssignTasks(Admin, isLead: false));
+        Assert.True(ProjectPolicy.CanAssignTasks(Member, isLead: true));
+        Assert.False(ProjectPolicy.CanAssignTasks(Member, isLead: false));
         Assert.True(ProjectPolicy.CanContribute(Owner, isOnTeam: false));
         Assert.True(ProjectPolicy.CanContribute(Member, isOnTeam: true));
         Assert.False(ProjectPolicy.CanContribute(Member, isOnTeam: false));

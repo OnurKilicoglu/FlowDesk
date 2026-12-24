@@ -124,6 +124,7 @@ function TaskForm({ detail, reload, onClose }: FormProps) {
         <fieldset disabled={!can.edit} className="space-y-4">
           <TaskFields
             form={form}
+            canAssign={can.assign}
             // Someone who has left the team still shows as the person who finished the task.
             team={
               task.assignee && !detail.team.some((p) => p.id === task.assignee?.id)

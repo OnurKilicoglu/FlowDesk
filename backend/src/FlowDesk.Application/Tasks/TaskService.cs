@@ -51,14 +51,15 @@ public sealed class TaskService(
             await db.TaskComments.Where(c => c.TaskId == id).OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
                 .Select(c => new CommentDto(c.Id, new PersonDto(c.AuthorId, c.Author.FullName), c.Body, c.CreatedAt))
                 .ToListAsync(ct),
-            new TaskPermissions(canEdit, ProjectPolicy.CanArchiveTask(
+            new TaskPermissions(canEdit, canEdit && ProjectPolicy.CanAssignTasks(role, access.IsLead), ProjectPolicy.CanArchiveTask(
                 role, access.IsLead, access.IsOnTeam, task.CreatedById == currentUser.Id)));
     }
 
     public async Task<TaskDto> CreateAsync(Guid projectId, CreateTaskRequest request, CancellationToken ct)
     {
         await RequireContributorAsync(projectId, ct);
-        await RequireOnTeamAsync(projectId, request.AssigneeId, ct);
+        if (request.AssigneeId is not null)
+            await RequireMayAssignAsync(projectId, request.AssigneeId, ct);
 
         var now = clock.GetUtcNow();
         var status = request.Status ?? TaskItemStatus.ToDo;
@@ -84,7 +85,7 @@ public sealed class TaskService(
         var task = await FindForEditAsync(id, ct);
         RequireVersion(task, request.Version!.Value);
         if (request.AssigneeId != task.AssigneeId)
-            await RequireOnTeamAsync(task.ProjectId, request.AssigneeId, ct);
+            await RequireMayAssignAsync(task.ProjectId, request.AssigneeId, ct);
 
         var before = (task.Title, task.Priority, task.StartDate, task.DueDate, task.AssigneeId, task.Description,
             Labels: string.Join(", ", task.Labels));
@@ -228,8 +229,11 @@ public sealed class TaskService(
         return task;
     }
 
-    private async Task RequireOnTeamAsync(Guid projectId, Guid? assigneeId, CancellationToken ct)
+    /// <summary>The caller must be allowed to assign, and the new assignee must be on the team.</summary>
+    private async Task RequireMayAssignAsync(Guid projectId, Guid? assigneeId, CancellationToken ct)
     {
+        if (!ProjectPolicy.CanAssignTasks(tenant.RequireRole(), (await LoadAccessAsync(projectId, ct)).IsLead))
+            throw new ForbiddenException("forbidden", "Only an admin, the owner or the project lead can assign tasks.");
         if (assigneeId is not null
             && !await db.ProjectMembers.AnyAsync(m => m.ProjectId == projectId && m.UserId == assigneeId, ct))
             throw FieldError.For(nameof(ITaskFields.AssigneeId), "Choose someone from the project team.");

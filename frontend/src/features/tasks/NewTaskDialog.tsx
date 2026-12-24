@@ -33,7 +33,7 @@ export function NewTaskDialog({ project, onClose }: { project: Project; onClose:
     <Dialog title={t('New task')} onClose={onClose}>
       <form noValidate className="space-y-4" onSubmit={save}>
         <FormError message={errors.root?.message} />
-        <TaskFields form={form} team={project.team} />
+        <TaskFields form={form} team={project.team} canAssign={project.can.manage} />
         <SelectField label={t('Status')} value={status} onChange={(e) => setStatus(e.target.value as TaskStatus)}>
           {statusOrder.map((s) => (
             <option key={s} value={s}>

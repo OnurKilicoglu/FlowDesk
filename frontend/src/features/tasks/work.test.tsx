@@ -31,13 +31,14 @@ let role: Role
 let tasks: Task[]
 let customers: Customer[]
 let contribute: boolean
+let manage: boolean
 
 const project = (): Project => {
   const done = tasks.filter((x) => x.status === 'Done').length
   return {
     id: 'p1', name: 'Site', description: null, customerId: null, customerName: null, lead: { id: 'u1', fullName: 'Ada Demo' },
     team: [{ id: 'u1', fullName: 'Ada Demo' }], startDate: null, dueDate: null, priority: 'High', status: 'Active',
-    createdAt: '2026-01-01T00:00:00Z', can: { administer: role !== 'Member', manage: contribute, contribute },
+    createdAt: '2026-01-01T00:00:00Z', can: { administer: role !== 'Member', manage, contribute },
     tasks: {
       total: tasks.length, toDo: 0, inProgress: 0, review: 0, done, overdue: 0,
       progress: tasks.length ? Math.floor((100 * done) / tasks.length) : 0,
@@ -46,7 +47,7 @@ const project = (): Project => {
 }
 const detail = (x: Task): TaskDetail => ({
   task: x, description: null, createdBy: me, createdAt: me.createdAt, archivedAt: null, team: project().team,
-  comments: [], can: { edit: contribute, archive: contribute },
+  comments: [], can: { edit: contribute, assign: contribute && manage, archive: contribute },
 })
 
 beforeEach(() => {
@@ -54,6 +55,7 @@ beforeEach(() => {
   setAuthenticated({ accessToken: 't', accessTokenExpiresAt: '', user: me })
   role = 'Owner'
   contribute = true
+  manage = true
   tasks = [task('a'), task('b'), task('c', 'Done')]
   customers = []
   server.use(
@@ -223,6 +225,7 @@ describe('board', () => {
   it('is read-only for people outside the team', async () => {
     role = 'Member'
     contribute = false
+    manage = false
     const actor = open('/w/acme/projects/p1')
 
     await actor.click(await screen.findByRole('button', { name: 'Task a' }))
@@ -236,6 +239,48 @@ describe('board', () => {
 })
 
 describe('task panel', () => {
+  it('lets a team member edit a task but neither change nor lose its assignee', async () => {
+    role = 'Member'
+    manage = false
+    tasks = [task('a', 'ToDo', { assignee: { id: 'u1', fullName: 'Ada Demo' } })]
+    let sent: unknown
+    server.use(
+      http.put(`${base}/tasks/a`, async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({ ...tasks[0], title: 'Task a!', version: 2 })
+      }),
+    )
+    const actor = open('/w/acme/projects/p1?task=a')
+    const panel = within(await screen.findByRole('dialog'))
+
+    expect(await panel.findByLabelText('Assignee')).toBeDisabled()
+    expect(panel.getByLabelText('Assignee')).toHaveValue('u1')
+    expect(panel.getByLabelText('Status')).toBeEnabled()
+    expect(panel.getByLabelText('Add a comment')).toBeEnabled()
+    await actor.type(panel.getByLabelText('Title'), '!')
+    await actor.click(panel.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent).toMatchObject({ title: 'Task a!', assigneeId: 'u1' }))
+  })
+
+  it('lets a team member create tasks, unassigned', async () => {
+    role = 'Member'
+    manage = false
+    let sent: unknown
+    server.use(
+      http.post(`${base}/projects/p1/tasks`, async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(task('new'), { status: 201 })
+      }),
+    )
+    const actor = open('/w/acme/projects/p1')
+    await actor.click(await screen.findByRole('button', { name: 'New task' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByLabelText('Assignee')).toBeDisabled()
+    await actor.type(dialog.getByLabelText('Title'), 'Idea')
+    await actor.click(dialog.getByRole('button', { name: 'Create task' }))
+    await waitFor(() => expect(sent).toMatchObject({ title: 'Idea', assigneeId: null }))
+  })
+
   it('reports a conflicting edit, keeps the text and can load the latest version', async () => {
     server.use(
       http.put(`${base}/tasks/a`, () => {

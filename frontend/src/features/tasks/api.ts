@@ -30,7 +30,7 @@ export type TaskDetail = {
   archivedAt: string | null
   team: Person[]
   comments: Comment[]
-  can: { edit: boolean; archive: boolean }
+  can: { edit: boolean; assign: boolean; archive: boolean }
   /** Set when someone else has changed the task since the form was filled. */
   isOutdated?: boolean
 }

@@ -218,7 +218,7 @@ describe('live updates', () => {
       http.get(`${base}/tasks/t1`, () =>
         HttpResponse.json({
           task, description: null, createdBy: { id: 'u2', fullName: 'Bea' }, createdAt: me.createdAt, archivedAt: null, team: [], comments: [],
-          can: { edit: true, archive: true }, ...detail,
+          can: { edit: true, assign: true, archive: true }, ...detail,
         }),
       ),
     )

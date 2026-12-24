@@ -74,7 +74,7 @@ public sealed record TaskDto(
 
 public sealed record CommentDto(Guid Id, PersonDto Author, string Body, DateTimeOffset CreatedAt);
 
-public sealed record TaskPermissions(bool Edit, bool Archive);
+public sealed record TaskPermissions(bool Edit, bool Assign, bool Archive);
 
 public sealed record TaskDetailDto(
     TaskDto Task, string? Description, PersonDto CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset? ArchivedAt,

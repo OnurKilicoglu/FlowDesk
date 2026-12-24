@@ -348,7 +348,7 @@ public sealed class TaskEndpointTests(ApiFixture api) : WorkTestBase(api)
         Assert.Equal((team.Member.Id, "api"), (task.Assignee!.Id, Assert.Single(task.Labels)));
         var url = $"{team.Url}/tasks/{task.Id}";
 
-        var updated = await ReadAsync<TaskDto>(await team.Member.Http.PutAsJsonAsync(url, TaskBody(task, "Final"), Ct));
+        var updated = await ReadAsync<TaskDto>(await team.Owner.Http.PutAsJsonAsync(url, TaskBody(task, "Final"), Ct));
         Assert.Equal(("Final", null, null), (updated.Title, updated.Assignee, updated.DueDate));
 
         var comment = await ReadAsync<CommentDto>(
@@ -463,7 +463,7 @@ public sealed class TaskEndpointTests(ApiFixture api) : WorkTestBase(api)
         var url = $"{team.Url}/tasks/{task.Id}";
 
         var detail = await GetAsync<TaskDetailDto>(team.Member, url);
-        Assert.Equal(new TaskPermissions(false, false), detail.Can);
+        Assert.Equal(new TaskPermissions(false, false, false), detail.Can);
         HttpResponseMessage[] refused =
         [
             await CreateTaskRawAsync(team.Member, team, project.Id, "x"),
@@ -488,6 +488,90 @@ public sealed class TaskEndpointTests(ApiFixture api) : WorkTestBase(api)
             HttpStatusCode.Forbidden, "forbidden");
         Assert.Equal(HttpStatusCode.NoContent,
             (await team.Member.Http.PostAsync($"{team.Url}/tasks/{own.Id}/archive", null, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Team_members_cannot_assign_reassign_or_unassign_even_with_direct_requests()
+    {
+        var team = await NewTeamAsync();
+        var project = await NewProjectAsync(team, team.Owner, team.Member, team.Admin);
+        var mine = await NewTaskAsync(team, project.Id, "Mine", team.Member);
+        var free = await NewTaskAsync(team, project.Id, "Free");
+        Task<HttpResponseMessage> Put(TaskDto task, Account? assignee) =>
+            team.Member.Http.PutAsJsonAsync($"{team.Url}/tasks/{task.Id}", TaskBody(task, task.Title, assignee), Ct);
+
+        HttpResponseMessage[] refused =
+        [
+            await Put(mine, team.Admin), // to someone else
+            await Put(mine, null), // to nobody
+            await Put(free, team.Member), // to oneself
+            await CreateTaskRawAsync(team.Member, team, project.Id, "New", team.Member),
+            await CreateTaskRawAsync(team.Member, team, project.Id, "New", team.Admin)
+        ];
+        foreach (var response in refused)
+            await AssertProblemAsync(response, HttpStatusCode.Forbidden, "forbidden");
+
+        // Nothing was stored, recorded or announced.
+        var tasks = await GetAsync<List<TaskDto>>(team.Owner, $"{team.Url}/projects/{project.Id}/tasks");
+        Assert.Equal([(mine.Id, team.Member.Id), (free.Id, (Guid?)null)], tasks.Select(t => (t.Id, t.Assignee?.Id)));
+        Assert.Equal([mine.Version, free.Version], tasks.Select(t => t.Version));
+        var history = await team.Owner.Http.GetStringAsync($"{team.Url}/activity?entityType=Task", Ct);
+        Assert.DoesNotContain("task.assigned", history);
+        Assert.Equal(new TaskPermissions(true, false, false),
+            (await GetAsync<TaskDetailDto>(team.Member, $"{team.Url}/tasks/{mine.Id}")).Can);
+    }
+
+    [Fact]
+    public async Task Team_members_keep_creating_editing_moving_and_commenting()
+    {
+        var team = await NewTeamAsync();
+        var project = await NewProjectAsync(team, team.Owner, team.Member, team.Admin);
+        var task = await NewTaskAsync(team, project.Id, "Assigned to the admin", team.Admin);
+        var url = $"{team.Url}/tasks/{task.Id}";
+
+        await ReadAsync<TaskDto>(await CreateTaskRawAsync(team.Member, team, project.Id, "Own"), HttpStatusCode.Created);
+        task = await ReadAsync<TaskDto>(await team.Member.Http.PutAsJsonAsync(url, TaskBody(task, "Edited", team.Admin), Ct));
+        Assert.Equal(("Edited", team.Admin.Id), (task.Title, task.Assignee!.Id));
+        task = await ReadAsync<TaskDto>(await MoveAsync(team.Member, team, task, "Review"));
+        Assert.Equal((TaskItemStatus.Review, team.Admin.Id), (task.Status, task.Assignee!.Id));
+        await ReadAsync<CommentDto>(
+            await team.Member.Http.PostAsJsonAsync($"{url}/comments", new { body = "Done" }, Ct), HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task Owner_admin_and_project_lead_can_assign()
+    {
+        var team = await NewTeamAsync();
+        var project = await NewProjectAsync(team, team.Member, team.Admin); // Led by someone with the member role.
+
+        foreach (var who in new[] { team.Owner, team.Admin, team.Member })
+        {
+            var task = await ReadAsync<TaskDto>(
+                await CreateTaskRawAsync(who, team, project.Id, "Task", team.Member), HttpStatusCode.Created);
+            task = await ReadAsync<TaskDto>(await who.Http.PutAsJsonAsync(
+                $"{team.Url}/tasks/{task.Id}", TaskBody(task, "Task", team.Admin), Ct));
+            Assert.Equal(team.Admin.Id, task.Assignee!.Id);
+            Assert.True((await GetAsync<TaskDetailDto>(who, $"{team.Url}/tasks/{task.Id}")).Can.Assign);
+        }
+
+        // Leading one project gives no rights in another.
+        var other = await NewProjectAsync(team, team.Owner, team.Member);
+        await AssertProblemAsync(await CreateTaskRawAsync(team.Member, team, other.Id, "x", team.Member),
+            HttpStatusCode.Forbidden, "forbidden");
+    }
+
+    [Fact]
+    public async Task Losing_the_lead_ends_the_right_to_assign_at_once()
+    {
+        var team = await NewTeamAsync();
+        var project = await NewProjectAsync(team, team.Member, team.Admin);
+        var task = await NewTaskAsync(team, project.Id, "Task");
+        await ReadAsync<ProjectDto>(await team.Owner.Http.PutAsJsonAsync($"{team.Url}/projects/{project.Id}",
+            ProjectBody("Handed over", team.Admin, [team.Member]), Ct));
+
+        await AssertProblemAsync(
+            await team.Member.Http.PutAsJsonAsync($"{team.Url}/tasks/{task.Id}", TaskBody(task, "Task", team.Member), Ct),
+            HttpStatusCode.Forbidden, "forbidden");
     }
 
     [Fact]

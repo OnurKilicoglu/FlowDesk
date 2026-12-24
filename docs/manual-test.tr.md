@@ -64,4 +64,6 @@ Demo hesaplar: `owner@`, `admin@`, `mert@`, `selin@flowdesk.test`. Parola `.env`
 ## Yetkiler (`mert@` veya `selin@` ile)
 - [ ] Müşteriler görünüyor, ekleme ve düzenleme düğmeleri yok.
 - [ ] Ekibinde olmadığın projede görevler salt okunur.
+- [ ] `selin@` ile "Müşteri Portalı" projesinde görev oluşturup taşıyabiliyor ve yorum yapabiliyorsun, ama "Atanan kişi" alanı kapalı.
+- [ ] `mert@` ile sorumlusu olduğu "Online Mağaza" projesinde "Atanan kişi" alanı açık.
 - [ ] Sorumlusu olduğun projeyi düzenleyebiliyorsun, sorumluyu değiştiremiyorsun.

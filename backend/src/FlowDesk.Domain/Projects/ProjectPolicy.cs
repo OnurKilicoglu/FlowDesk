@@ -14,7 +14,10 @@ public static class ProjectPolicy
     /// <summary>Edit the project and its team.</summary>
     public static bool CanManage(WorkspaceRole role, bool isLead) => CanAdminister(role) || isLead;
 
-    /// <summary>Create, edit, move and comment on tasks. The lead is always on the team.</summary>
+    /// <summary>Decide who works on a task: assign, reassign and unassign, for others or oneself.</summary>
+    public static bool CanAssignTasks(WorkspaceRole role, bool isLead) => CanManage(role, isLead);
+
+    /// <summary>Create, edit, move and comment on tasks, except for who they are assigned to. The lead is always on the team.</summary>
     public static bool CanContribute(WorkspaceRole role, bool isOnTeam) => CanAdminister(role) || isOnTeam;
 
     public static bool CanArchiveTask(WorkspaceRole role, bool isLead, bool isOnTeam, bool isCreator) =>
