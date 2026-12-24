@@ -13,6 +13,10 @@ public enum ProjectStatus
     Cancelled
 }
 
+public sealed record ProjectDetails(
+    string Name, string? Description, Guid? CustomerId, Guid OwnerId,
+    DateOnly? StartDate, DateOnly? DueDate, Priority Priority, ProjectStatus Status);
+
 public sealed class Project : Entity, ITenantOwned
 {
     public const int NameMaxLength = 160;
@@ -24,23 +28,32 @@ public sealed class Project : Entity, ITenantOwned
         Guid workspaceId, string name, Guid ownerId, Guid? customerId,
         DateOnly? startDate, DateOnly? dueDate, Priority priority, DateTimeOffset now)
     {
-        if (startDate > dueDate)
+        WorkspaceId = workspaceId;
+        CreatedAt = now;
+        Update(new ProjectDetails(
+            name, null, customerId, ownerId, startDate, dueDate, priority, ProjectStatus.Planned), now);
+    }
+
+    public void Update(ProjectDetails details, DateTimeOffset now)
+    {
+        if (details.StartDate > details.DueDate)
             throw new DomainException("Due date cannot be earlier than start date.");
 
-        WorkspaceId = workspaceId;
-        Name = Guard.Required(name, NameMaxLength, "Project name");
-        OwnerId = ownerId;
-        CustomerId = customerId;
-        StartDate = startDate;
-        DueDate = dueDate;
-        Priority = priority;
-        Status = ProjectStatus.Planned;
-        CreatedAt = UpdatedAt = now;
+        Name = Guard.Required(details.Name, NameMaxLength, "Project name");
+        Description = Guard.Optional(details.Description, DescriptionMaxLength, "Description");
+        CustomerId = details.CustomerId;
+        OwnerId = details.OwnerId;
+        StartDate = details.StartDate;
+        DueDate = details.DueDate;
+        Priority = details.Priority;
+        Status = details.Status;
+        UpdatedAt = now;
     }
 
     public Guid WorkspaceId { get; private set; }
     public string Name { get; private set; } = null!;
     public string? Description { get; private set; }
+    /// <summary>The person responsible, shown as the project lead. Always on the team.</summary>
     public Guid OwnerId { get; private set; }
     public WorkspaceMember Owner { get; private set; } = null!;
     public Guid? CustomerId { get; private set; }
@@ -51,6 +64,7 @@ public sealed class Project : Entity, ITenantOwned
     public DateOnly? DueDate { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
+    public IReadOnlyCollection<ProjectMember> Team { get; private set; } = new List<ProjectMember>();
 }
 
 public sealed class ProjectMember : ITenantOwned

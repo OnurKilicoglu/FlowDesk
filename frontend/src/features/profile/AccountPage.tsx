@@ -9,6 +9,7 @@ import { fullName, newPassword } from '@/features/auth/schemas'
 import { setAuthenticated, setUser, useSession, type AuthResponse, type User } from '@/features/auth/session'
 import { request } from '@/lib/api'
 import { showServerError } from '@/lib/forms'
+import { t } from '@/lib/i18n'
 
 const profileSchema = z.object({ fullName })
 const passwordSchema = z
@@ -24,7 +25,7 @@ export function AccountPage() {
 
   return (
     <div className="max-w-2xl space-y-8">
-      <h1 className="text-2xl font-semibold">Account</h1>
+      <h1 className="text-2xl font-semibold">{t('Account')}</h1>
       <ProfileForm user={user} />
       <PasswordForm />
     </div>
@@ -40,20 +41,20 @@ function ProfileForm({ user }: { user: User }) {
       const updated = await request<User>('/me', { method: 'PUT', body: values })
       setUser(updated)
       form.reset({ fullName: updated.fullName })
-      toast('Profile saved')
+      toast(t('Profile saved'))
     } catch (error) {
       showServerError(form, error)
     }
   })
 
   return (
-    <Section title="Profile">
+    <Section title={t('Profile')}>
       <form noValidate className="space-y-5" onSubmit={save}>
         <FormError message={errors.root?.message} />
-        <TextField label="Full name" autoComplete="name" error={errors.fullName?.message} {...form.register('fullName')} />
-        <TextField label="Email" type="email" value={user.email} readOnly />
+        <TextField label={t('Full name')} autoComplete="name" error={errors.fullName?.message} {...form.register('fullName')} />
+        <TextField label={t('Email')} type="email" value={user.email} readOnly />
         <Button type="submit" busy={isSubmitting} disabled={!isDirty}>
-          Save profile
+          {t('Save profile')}
         </Button>
       </form>
     </Section>
@@ -71,33 +72,33 @@ function PasswordForm() {
     try {
       setAuthenticated(await request<AuthResponse>('/me/password', { method: 'PUT', body: values }))
       form.reset()
-      toast('Password changed. Other devices were signed out.')
+      toast(t('Password changed. Other devices were signed out.'))
     } catch (error) {
       showServerError(form, error)
     }
   })
 
   return (
-    <Section title="Password">
+    <Section title={t('Password')}>
       <form noValidate className="space-y-5" onSubmit={save}>
         <FormError message={errors.root?.message} />
         <TextField
-          label="Current password"
+          label={t('Current password')}
           type="password"
           autoComplete="current-password"
           error={errors.currentPassword?.message}
           {...form.register('currentPassword')}
         />
         <TextField
-          label="New password"
+          label={t('New password')}
           type="password"
           autoComplete="new-password"
-          hint="At least 10 characters"
+          hint={t('At least 10 characters')}
           error={errors.newPassword?.message}
           {...form.register('newPassword')}
         />
         <Button type="submit" busy={isSubmitting}>
-          Change password
+          {t('Change password')}
         </Button>
       </form>
     </Section>

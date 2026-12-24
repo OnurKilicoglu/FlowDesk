@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import { Button } from './Button'
+import { t } from '@/lib/i18n'
 
 export function RowsSkeleton({ rows = 3 }: { rows?: number }) {
   return (
-    <div role="status" aria-label="Loading" className="space-y-3 motion-safe:animate-pulse">
+    <div role="status" aria-label={t('Loading')} className="space-y-3 motion-safe:animate-pulse">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="h-16 rounded-xl bg-line" />
       ))}
@@ -27,8 +28,8 @@ export function EmptyState({ children }: { children: ReactNode }) {
 export function LoadFailed({ onRetry }: { onRetry: () => unknown }) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-surface p-5">
-      <p>This could not be loaded.</p>
-      <Button onClick={() => onRetry()}>Try again</Button>
+      <p>{t('This could not be loaded.')}</p>
+      <Button onClick={() => onRetry()}>{t('Try again')}</Button>
     </div>
   )
 }

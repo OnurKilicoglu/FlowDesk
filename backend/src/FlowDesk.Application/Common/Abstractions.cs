@@ -1,3 +1,6 @@
+using FlowDesk.Domain.Customers;
+using FlowDesk.Domain.Projects;
+using FlowDesk.Domain.Tasks;
 using FlowDesk.Domain.Users;
 using FlowDesk.Domain.Workspaces;
 using Microsoft.EntityFrameworkCore;
@@ -15,10 +18,21 @@ public interface IAppDbContext
     DbSet<Workspace> Workspaces { get; }
     DbSet<WorkspaceMember> WorkspaceMembers { get; }
     DbSet<WorkspaceInvitation> WorkspaceInvitations { get; }
+    DbSet<Customer> Customers { get; }
+    DbSet<Project> Projects { get; }
+    DbSet<ProjectMember> ProjectMembers { get; }
+    DbSet<TaskItem> Tasks { get; }
+    DbSet<TaskComment> TaskComments { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Runs work that needs several saves as one unit: everything commits or nothing does.</summary>
     Task InTransactionAsync(Func<Task> work, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Holds the project row until the surrounding transaction ends, so changes to the order
+    /// of its tasks happen one after another.
+    /// </summary>
+    Task LockProjectAsync(Guid projectId, CancellationToken cancellationToken);
 }
 
 public static class QueryFilters

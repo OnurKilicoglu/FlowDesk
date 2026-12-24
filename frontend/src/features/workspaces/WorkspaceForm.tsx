@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { FormError, TextField } from '@/components/ui/TextField'
 import { showServerError } from '@/lib/forms'
 import { z } from '@/lib/zod'
+import { t } from '@/lib/i18n'
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter a name.').max(100, 'Use at most 100 characters.'),
@@ -27,7 +28,7 @@ export function WorkspaceForm({ name = '', submitLabel, onSave }: Props) {
   return (
     <form noValidate className="space-y-5" onSubmit={save}>
       <FormError message={errors.root?.message} />
-      <TextField label="Workspace name" autoComplete="organization" error={errors.name?.message} {...form.register('name')} />
+      <TextField label={t('Workspace name')} autoComplete="organization" error={errors.name?.message} {...form.register('name')} />
       <Button type="submit" busy={isSubmitting} disabled={!isDirty && name !== ''}>
         {submitLabel}
       </Button>

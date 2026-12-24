@@ -41,6 +41,8 @@ beforeEach(() => {
       workspaces = [...workspaces, created]
       return HttpResponse.json(created, { status: 201 })
     }),
+    http.get('/api/workspaces/:id/projects', () => HttpResponse.json({ items: [], total: 0, page: 1, pageSize: 18 })),
+    http.get('/api/workspaces/:id/customers/options', () => HttpResponse.json([])),
     http.get('/api/workspaces/:id/members', () => HttpResponse.json(members)),
     http.get('/api/workspaces/:id/invitations', () => HttpResponse.json(invitations)),
   )
@@ -54,7 +56,7 @@ describe('entering a workspace', () => {
     await actor.type(await screen.findByLabelText('Workspace name'), 'Fresh')
     await actor.click(screen.getByRole('button', { name: 'Create workspace' }))
 
-    expect(await screen.findByRole('heading', { name: 'Members' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /current: Fresh/ })).toBeInTheDocument()
   })
 
@@ -82,7 +84,9 @@ describe('entering a workspace', () => {
 
   it('shows the refusal when membership ends while the page is open', async () => {
     server.use(
-      http.get('/api/workspaces/:id/members', () => {
+      http.get('/api/workspaces/:id/projects', () => HttpResponse.json({ items: [], total: 0, page: 1, pageSize: 18 })),
+    http.get('/api/workspaces/:id/customers/options', () => HttpResponse.json([])),
+    http.get('/api/workspaces/:id/members', () => {
         workspaces = []
         return problem(404, 'workspace_not_found', '')
       }),
@@ -179,7 +183,7 @@ describe('invitations', () => {
     await actor.type(screen.getByLabelText('Password'), 'long-enough-pw{Enter}')
     await actor.click(await screen.findByRole('button', { name: 'Join workspace' }))
 
-    expect(await screen.findByRole('heading', { name: 'Members' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Projects' })).toBeInTheDocument()
   })
 
   it('explains a used link and a wrong account', async () => {

@@ -1,4 +1,6 @@
-import { LogOut, Menu, Moon, Settings, Sun, UserRound, UsersRound, X, type LucideIcon } from 'lucide-react'
+import {
+  Building2, FolderKanban, ListChecks, LogOut, Menu, Moon, Settings, Sun, UserRound, UsersRound, X, type LucideIcon,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useMatch } from 'react-router'
 import { toast } from '@/components/ui/toast'
@@ -7,16 +9,18 @@ import { useSession } from '@/features/auth/session'
 import { pickWorkspace, useWorkspaces } from '@/features/workspaces/api'
 import { WorkspaceSwitcher } from '@/features/workspaces/WorkspaceSwitcher'
 import { useTheme } from '@/lib/theme'
+import { t, type TextKey } from '@/lib/i18n'
+import { LanguageButton } from './LanguageButton'
 import { Logo } from './Logo'
 
 const item =
   'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm font-medium text-[#c3cfe6] hover:bg-white/8 hover:text-white'
 
-function NavItem({ to, icon: Icon, label }: { to: string; icon: LucideIcon; label: string }) {
+function NavItem({ to, icon: Icon, label }: { to: string; icon: LucideIcon; label: TextKey }) {
   return (
     <NavLink to={to} className={({ isActive }) => `${item} ${isActive ? 'bg-white/12 text-white' : ''}`}>
       <Icon aria-hidden className="size-5" />
-      {label}
+      {t(label)}
     </NavLink>
   )
 }
@@ -38,14 +42,14 @@ export function AppShell() {
     setLeaving(true)
     logout().catch(() => {
       setLeaving(false)
-      toast('Could not sign out. Try again.', 'error')
+      toast(t('Could not sign out. Try again.'), 'error')
     })
   }
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       <a href="#content" className="sr-only z-10 bg-surface p-3 focus:not-sr-only focus:absolute">
-        Skip to content
+        {t('Skip to content')}
       </a>
       <header className="on-navy bg-sidebar p-3 md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:flex-col md:p-4">
         <div className="flex items-center justify-between px-1 md:px-3 md:pt-2 md:pb-6">
@@ -54,7 +58,7 @@ export function AppShell() {
             type="button"
             aria-expanded={menuOpen}
             aria-controls="menu"
-            aria-label="Menu"
+            aria-label={t('Menu')}
             onClick={() => setMenuOpen(!menuOpen)}
             className="cursor-pointer rounded-lg p-3 text-white hover:bg-white/8 md:hidden"
           >
@@ -63,20 +67,28 @@ export function AppShell() {
         </div>
         <div id="menu" className={`${menuOpen ? 'flex' : 'hidden'} flex-col gap-1 pt-3 md:flex md:flex-1 md:pt-0`}>
           {workspaces.length > 0 && <WorkspaceSwitcher current={current} workspaces={workspaces} />}
-          <nav aria-label="Main" className="mt-3 flex flex-col gap-1 md:flex-1">
-            {current && <NavItem to={`/w/${current.slug}/members`} icon={UsersRound} label="Members" />}
+          <nav aria-label={t('Main')} className="mt-3 flex flex-col gap-1 md:flex-1">
+            {current && (
+              <>
+                <NavItem to={`/w/${current.slug}/customers`} icon={Building2} label="Customers" />
+                <NavItem to={`/w/${current.slug}/projects`} icon={FolderKanban} label="Projects" />
+                <NavItem to={`/w/${current.slug}/my-tasks`} icon={ListChecks} label="My tasks" />
+                <NavItem to={`/w/${current.slug}/members`} icon={UsersRound} label="Members" />
+              </>
+            )}
             {current?.role === 'Owner' && (
               <NavItem to={`/w/${current.slug}/settings`} icon={Settings} label="Settings" />
             )}
             <NavItem to="/account" icon={UserRound} label="Account" />
           </nav>
+          <LanguageButton className={item} />
           <button type="button" onClick={toggle} className={item}>
             {isDark ? <Sun aria-hidden className="size-5" /> : <Moon aria-hidden className="size-5" />}
-            {isDark ? 'Light mode' : 'Dark mode'}
+            {isDark ? t('Light mode') : t('Dark mode')}
           </button>
           <button type="button" onClick={signOut} disabled={leaving} className={item}>
             <LogOut aria-hidden className="size-5" />
-            Sign out
+            {t('Sign out')}
           </button>
           <div className="mt-2 border-t border-white/12 px-3 pt-3 text-sm">
             <p className="truncate font-medium text-white">{user?.fullName}</p>

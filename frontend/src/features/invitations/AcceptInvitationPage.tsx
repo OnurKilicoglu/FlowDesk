@@ -7,6 +7,7 @@ import { logout } from '@/features/auth/api'
 import { useSession } from '@/features/auth/session'
 import { errorMessage } from '@/lib/api'
 import { acceptInvitation, useInvitationPreview } from './api'
+import { t } from '@/lib/i18n'
 
 export function AcceptInvitationPage() {
   const location = useLocation()
@@ -28,11 +29,11 @@ export function AcceptInvitationPage() {
   if (isLoading) return <RowsSkeleton rows={2} />
   if (!data) {
     return (
-      <Message title="This invitation can’t be used">
-        <p className="text-ink-muted">{token ? errorMessage(error) : 'The link is incomplete.'}</p>
-        <p className="mt-2 text-ink-muted">Ask the person who invited you for a new link.</p>
+      <Message title={t('This invitation can’t be used')}>
+        <p className="text-ink-muted">{token ? errorMessage(error) : t('The link is incomplete.')}</p>
+        <p className="mt-2 text-ink-muted">{t('Ask the person who invited you for a new link.')}</p>
         <Link to="/" className="mt-6 inline-block font-medium text-accent hover:underline">
-          Go to FlowDesk
+          {t('Go to FlowDesk')}
         </Link>
       </Message>
     )
@@ -41,31 +42,34 @@ export function AcceptInvitationPage() {
   // Signing in or registering returns here, with the token still in the fragment.
   const state = { from: `/invite${location.hash}`, email: data.email }
   return (
-    <Message title={`Join ${data.workspaceName}`}>
+    <Message title={t('Join {name}', { name: data.workspaceName })}>
       <p className="text-ink-muted">
-        {data.invitedBy} invited {data.email} as {data.role === 'Admin' ? 'an admin' : 'a member'}.
+        {t(data.role === 'Admin' ? '{name} invited {email} as an admin.' : '{name} invited {email} as a member.', {
+          name: data.invitedBy,
+          email: data.email,
+        })}
       </p>
       <div className="mt-8 space-y-4">
         <FormError message={failure} />
         {!user ? (
           <div className="flex flex-wrap items-center gap-5">
-            <Button onClick={() => navigate('/register', { state })}>Create account</Button>
+            <Button onClick={() => navigate('/register', { state })}>{t('Create account')}</Button>
             <Link to="/login" state={state} className="font-medium text-accent hover:underline">
-              I have an account
+              {t('I have an account')}
             </Link>
           </div>
         ) : user.email === data.email ? (
           <Button
             busy={busy}
-            onClick={() => run(async () => navigate(`/w/${(await acceptInvitation(token)).slug}/members`))}
+            onClick={() => run(async () => navigate(`/w/${(await acceptInvitation(token)).slug}`))}
           >
-            Join workspace
+            {t('Join workspace')}
           </Button>
         ) : (
           <>
-            <p>You’re signed in as {user.email}.</p>
+            <p>{t('You’re signed in as {email}.', { email: user.email })}</p>
             <Button busy={busy} onClick={() => run(logout)}>
-              Use another account
+              {t('Use another account')}
             </Button>
           </>
         )}

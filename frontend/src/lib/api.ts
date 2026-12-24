@@ -1,4 +1,5 @@
 import { getSession, setAnonymous, setAuthenticated, type AuthResponse } from '@/features/auth/session'
+import { translate } from './i18n'
 
 export class ApiError extends Error {
   readonly status: number
@@ -13,8 +14,10 @@ export class ApiError extends Error {
   }
 }
 
+export const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404
+
 export const errorMessage = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Something went wrong. Try again.'
+  translate(error instanceof ApiError ? error.message : 'Something went wrong. Try again.')
 
 type RequestOptions = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown }
 

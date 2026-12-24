@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck, X } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { dismissToast, getToasts, subscribeToToasts } from './toast'
+import { t } from '@/lib/i18n'
 
 export function Toaster() {
   const messages = useSyncExternalStore(subscribeToToasts, getToasts)
@@ -16,7 +17,7 @@ export function Toaster() {
           <p className="flex-1 text-sm">{text}</p>
           <button
             type="button"
-            aria-label="Dismiss"
+            aria-label={t('Dismiss')}
             onClick={() => dismissToast(id)}
             className="cursor-pointer rounded-md p-2 text-ink-muted hover:text-ink"
           >

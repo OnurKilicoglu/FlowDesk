@@ -14,6 +14,7 @@ import { useWorkspace } from '@/features/workspaces/WorkspaceRoutes'
 import { errorMessage } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 import { changeRole, leaveWorkspace, removeMember, useMembers, type Member } from './api'
+import { t } from '@/lib/i18n'
 
 export function MembersPage() {
   const workspace = useWorkspace()
@@ -25,11 +26,11 @@ export function MembersPage() {
     <div className="max-w-5xl space-y-10">
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold">Members</h1>
+          <h1 className="text-2xl font-semibold">{t('Members')}</h1>
           {canInvite && (
             <Button onClick={() => setInviting(true)}>
               <UserPlus aria-hidden className="size-4" />
-              Invite
+              {t('Invite')}
             </Button>
           )}
         </div>
@@ -63,57 +64,59 @@ function MemberList() {
 
   const setMemberRole = (m: Member, next: Role) =>
     changeRole(workspace.id, m.userId, next)
-      .then(() => toast(`${m.fullName} is now ${next === 'Admin' ? 'an admin' : 'a member'}`))
+      .then(() => toast(t(next === 'Admin' ? '{name} is now an admin' : '{name} is now a member', { name: m.fullName })))
       .catch((error) => toast(errorMessage(error), 'error'))
 
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
-        <TextField label="Search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <SelectField label="Role" value={role} onChange={(e) => setRole(e.target.value as Role | '')}>
-          <option value="">All roles</option>
-          <option>Owner</option>
-          <option>Admin</option>
-          <option>Member</option>
+        <TextField label={t('Search')} type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <SelectField label={t('Role')} value={role} onChange={(e) => setRole(e.target.value as Role | '')}>
+          <option value="">{t('All roles')}</option>
+          {(['Owner', 'Admin', 'Member'] as const).map((r) => (
+            <option key={r} value={r}>
+              {t(r)}
+            </option>
+          ))}
         </SelectField>
       </div>
       {visible.length === 0 ? (
-        <EmptyState>No members match.</EmptyState>
+        <EmptyState>{t('No members match.')}</EmptyState>
       ) : (
-        <ul aria-label="Members" className="divide-y divide-line rounded-xl border border-line bg-surface">
+        <ul aria-label={t('Members')} className="divide-y divide-line rounded-xl border border-line bg-surface">
           {visible.map((m) => (
             <li key={m.userId} className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4">
               <div className="min-w-0 flex-1 basis-56">
                 <p className="truncate font-medium">
                   {m.fullName}
-                  {isSelf(m) && <span className="font-normal text-ink-muted"> (you)</span>}
+                  {isSelf(m) && <span className="font-normal text-ink-muted"> {t('(you)')}</span>}
                 </p>
                 <p className="truncate text-sm text-ink-muted">{m.email}</p>
               </div>
-              <p className="hidden w-36 text-sm text-ink-muted lg:block">Joined {formatDate(m.joinedAt)}</p>
+              <p className="hidden w-36 text-sm text-ink-muted lg:block">{t('Joined {date}', { date: formatDate(m.joinedAt) })}</p>
               <div className="w-32">
                 {workspace.role === 'Owner' && m.role !== 'Owner' ? (
                   <SelectField
-                    label={`Role of ${m.fullName}`}
+                    label={t('Role of {name}', { name: m.fullName })}
                     hideLabel
                     value={m.role}
                     onChange={(e) => setMemberRole(m, e.target.value as Role)}
                   >
-                    <option>Admin</option>
-                    <option>Member</option>
+                    <option value="Admin">{t('Admin')}</option>
+                    <option value="Member">{t('Member')}</option>
                   </SelectField>
                 ) : (
-                  <span className="text-sm sm:px-3">{m.role}</span>
+                  <span className="text-sm sm:px-3">{t(m.role)}</span>
                 )}
               </div>
               <div className="w-24 text-right">
                 {canRemove(m) && (
                   <Button
                     variant="quiet"
-                    aria-label={isSelf(m) ? 'Leave workspace' : `Remove ${m.fullName}`}
+                    aria-label={isSelf(m) ? t('Leave workspace') : t('Remove {name}', { name: m.fullName })}
                     onClick={() => setRemoving(m)}
                   >
-                    {isSelf(m) ? 'Leave' : 'Remove'}
+                    {isSelf(m) ? t('Leave') : t('Remove')}
                   </Button>
                 )}
               </div>
@@ -123,20 +126,22 @@ function MemberList() {
       )}
       {removing && (
         <ConfirmDialog
-          title={isSelf(removing) ? `Leave ${workspace.name}?` : `Remove ${removing.fullName}?`}
-          confirmLabel={isSelf(removing) ? 'Leave workspace' : 'Remove member'}
+          title={isSelf(removing)
+              ? t('Leave {name}?', { name: workspace.name })
+              : t('Remove {name}?', { name: removing.fullName })}
+          confirmLabel={isSelf(removing) ? t('Leave workspace') : t('Remove member')}
           onClose={() => setRemoving(null)}
           onConfirm={async () => {
             if (isSelf(removing)) {
               await leaveWorkspace(workspace.id, removing.userId)
-              toast(`You left ${workspace.name}`)
+              toast(t('You left {name}', { name: workspace.name }))
             } else {
               await removeMember(workspace.id, removing.userId)
-              toast(`${removing.fullName} was removed`)
+              toast(t('{name} was removed', { name: removing.fullName }))
             }
           }}
         >
-          Access ends immediately. Coming back takes a new invitation.
+          {t('Access ends immediately. Assigned tasks become unassigned. Coming back takes a new invitation.')}
         </ConfirmDialog>
       )}
     </>

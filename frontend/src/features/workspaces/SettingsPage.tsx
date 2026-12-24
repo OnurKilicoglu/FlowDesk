@@ -9,19 +9,20 @@ import { transferOwnership, useMembers } from '@/features/members/api'
 import { renameWorkspace } from './api'
 import { WorkspaceForm } from './WorkspaceForm'
 import { useWorkspace } from './WorkspaceRoutes'
+import { t } from '@/lib/i18n'
 
 export function SettingsPage() {
   const workspace = useWorkspace()
   return (
     <div className="max-w-2xl space-y-8">
-      <h1 className="text-2xl font-semibold">Workspace settings</h1>
-      <Section title="General">
+      <h1 className="text-2xl font-semibold">{t('Workspace settings')}</h1>
+      <Section title={t('General')}>
         <WorkspaceForm
           name={workspace.name}
-          submitLabel="Save name"
+          submitLabel={t('Save name')}
           onSave={async (values) => {
             await renameWorkspace(workspace.id, values)
-            toast('Workspace renamed')
+            toast(t('Workspace renamed'))
           }}
         />
       </Section>
@@ -39,17 +40,17 @@ function TransferOwnership() {
   const successor = candidates.find((m) => m.userId === successorId)
 
   return (
-    <Section title="Ownership">
+    <Section title={t('Ownership')}>
       {isPending ? (
         <RowsSkeleton rows={1} />
       ) : !data ? (
         <LoadFailed onRetry={refetch} />
       ) : candidates.length === 0 ? (
-        <p className="text-ink-muted">Invite someone first to be able to transfer ownership.</p>
+        <p className="text-ink-muted">{t('Invite someone first to be able to transfer ownership.')}</p>
       ) : (
         <div className="space-y-5">
-          <SelectField label="New owner" value={successorId} onChange={(e) => setSuccessorId(e.target.value)}>
-            <option value="">Choose a member</option>
+          <SelectField label={t('New owner')} value={successorId} onChange={(e) => setSuccessorId(e.target.value)}>
+            <option value="">{t('Choose a member')}</option>
             {candidates.map((m) => (
               <option key={m.userId} value={m.userId}>
                 {m.fullName} ({m.email})
@@ -57,21 +58,21 @@ function TransferOwnership() {
             ))}
           </SelectField>
           <Button variant="danger" disabled={!successor} onClick={() => setConfirming(true)}>
-            Transfer ownership
+            {t('Transfer ownership')}
           </Button>
         </div>
       )}
       {successor && confirming && (
         <ConfirmDialog
-          title={`Make ${successor.fullName} the owner?`}
-          confirmLabel="Transfer ownership"
+          title={t('Make {name} the owner?', { name: successor.fullName })}
+          confirmLabel={t('Transfer ownership')}
           onClose={() => setConfirming(false)}
           onConfirm={async () => {
             await transferOwnership(workspace.id, successor.userId)
-            toast(`${successor.fullName} now owns ${workspace.name}`)
+            toast(t('{name} now owns {workspace}', { name: successor.fullName, workspace: workspace.name }))
           }}
         >
-          You become an admin and lose access to these settings. Only the new owner can reverse this.
+          {t('You become an admin and lose access to these settings. Only the new owner can reverse this.')}
         </ConfirmDialog>
       )}
     </Section>

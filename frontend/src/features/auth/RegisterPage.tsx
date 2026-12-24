@@ -6,6 +6,7 @@ import { FormError, TextField } from '@/components/ui/TextField'
 import { showServerError } from '@/lib/forms'
 import { register } from './api'
 import { registerSchema } from './schemas'
+import { t } from '@/lib/i18n'
 
 export function RegisterPage() {
   const state = useLocation().state as { email?: string } | null
@@ -17,31 +18,31 @@ export function RegisterPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Create your account</h1>
+      <h1 className="text-2xl font-semibold">{t('Create your account')}</h1>
       <form
         noValidate
         className="mt-8 space-y-5"
         onSubmit={form.handleSubmit((values) => register(values).catch((error) => showServerError(form, error)))}
       >
         <FormError message={errors.root?.message} />
-        <TextField label="Full name" autoComplete="name" error={errors.fullName?.message} {...form.register('fullName')} />
-        <TextField label="Email" type="email" autoComplete="email" error={errors.email?.message} {...form.register('email')} />
+        <TextField label={t('Full name')} autoComplete="name" error={errors.fullName?.message} {...form.register('fullName')} />
+        <TextField label={t('Email')} type="email" autoComplete="email" error={errors.email?.message} {...form.register('email')} />
         <TextField
-          label="Password"
+          label={t('Password')}
           type="password"
           autoComplete="new-password"
-          hint="At least 10 characters"
+          hint={t('At least 10 characters')}
           error={errors.password?.message}
           {...form.register('password')}
         />
         <Button type="submit" busy={isSubmitting} className="w-full">
-          Create account
+          {t('Create account')}
         </Button>
       </form>
       <p className="mt-6 text-sm text-ink-muted">
-        Already have an account?{' '}
+        {t('Already have an account?')}{' '}
         <Link to="/login" state={state} className="font-medium text-accent hover:underline">
-          Sign in
+          {t('Sign in')}
         </Link>
       </p>
     </>

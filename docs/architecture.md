@@ -81,7 +81,9 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         varchar company_name "unique per workspace"
+        varchar industry
         varchar status
+        timestamptz archived_at
     }
     PROJECT {
         uuid id PK
@@ -104,7 +106,11 @@ erDiagram
         uuid assignee_id FK
         varchar status
         numeric position
+        text_array labels
+        date start_date
+        date due_date
         timestamptz completed_at
+        timestamptz archived_at
     }
     TASK_COMMENT {
         uuid id PK
@@ -179,6 +185,49 @@ A schema or database per tenant would isolate more strongly, but each migration 
 - An invitation is bound to an email address, valid for 7 days and usable once. Two simultaneous attempts are settled by a concurrency token.
 - Inviting an address again revokes its earlier link.
 - When an inviter is removed or demoted, their open invitations that they could no longer create are revoked.
+
+## Customers, projects and tasks
+
+`ProjectPolicy` in the domain layer decides who may change what. The API returns the outcome with each project and task (`can`), so the web app does not repeat the rules. The [README](../README.md#roles) shows the full matrix.
+
+| Decision | Reason |
+|---|---|
+| Archive customers and tasks; delete only what is empty | A customer with projects, or a project that has had tasks, answers a delete with 409. The restricting foreign key and a row lock keep that true for simultaneous requests. |
+| Progress is counted in the query, not stored | A stored percentage would have to be kept right by every write. |
+| "Overdue" uses the caller's date | Around midnight the date in Istanbul is not the date in UTC. The client sends its own; the server accepts at most one day of difference. |
+| Assignees must be on the project team | Leaving the team releases a person's open tasks. Finished ones keep their name. |
+| Labels are a `text[]` column | They have no properties of their own, so a table and a join would add nothing yet. |
+| `search_fold()` in PostgreSQL | `lower()` never matches `IŞIK` with `ışık`. The function ignores case and Turkish accents on both sides. |
+
+### Board order
+
+Each task has a numeric `position`. A card dropped between two others gets the value halfway between them, so a move writes one row. When a gap is used up after dozens of moves into the same spot, that column is renumbered.
+
+```mermaid
+sequenceDiagram
+    participant U as Browser
+    participant A as API
+    participant D as PostgreSQL
+    U->>U: show the card in its new place
+    U->>A: move (status, card above, version)
+    A->>D: lock the project row
+    A->>D: read task and column
+    alt version is old, or the card above has left the column
+        A-->>U: 409
+        U->>U: put the card back, reload the board
+    else
+        A->>D: save status and position
+        A-->>U: task with its new version
+    end
+```
+
+The lock lets moves in one project queue up, so each sees the result of the previous one. The version, PostgreSQL's `xmin`, refuses a change based on something the user has not seen. The browser sends its own moves one after another for the same reason.
+
+Dragging works with mouse and touch. A form on every card does the same for keyboards and screen readers.
+
+## Languages
+
+The English text is the key: `t('Save')`. The Turkish dictionary defines which keys exist, so an untranslated text fails the type check. Server messages are looked up the same way.
 
 ## Authentication
 

@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { Link, Navigate, Outlet, useOutletContext, useParams } from 'react-router'
 import { LoadFailed, PageSkeleton } from '@/components/ui/States'
 import { pickWorkspace, rememberWorkspace, useWorkspaces, type Role, type Workspace } from './api'
+import { t } from '@/lib/i18n'
 
 /** "/" opens the last used workspace, or onboarding when there is none. */
 export function HomeRedirect() {
@@ -10,7 +11,7 @@ export function HomeRedirect() {
   if (isPending) return <PageSkeleton />
   if (!data) return <LoadFailed onRetry={refetch} />
   const workspace = pickWorkspace(data)
-  return <Navigate to={workspace ? `/w/${workspace.slug}/members` : '/onboarding'} replace />
+  return <Navigate to={workspace ? `/w/${workspace.slug}` : '/onboarding'} replace />
 }
 
 /** Provides the workspace named in the URL to its pages. The server enforces access independently. */
@@ -40,10 +41,10 @@ export function AccessDenied() {
   return (
     <div className="mx-auto grid max-w-sm justify-items-center gap-3 py-24 text-center">
       <ShieldX aria-hidden className="size-10 text-ink-muted" />
-      <h1 className="text-xl font-semibold">You don’t have access</h1>
-      <p className="text-ink-muted">This page doesn’t exist, or your role doesn’t include it.</p>
+      <h1 className="text-xl font-semibold">{t('You don’t have access')}</h1>
+      <p className="text-ink-muted">{t('This page doesn’t exist, or your role doesn’t include it.')}</p>
       <Link to="/" className="mt-2 font-medium text-accent hover:underline">
-        Go to your workspace
+        {t('Go to your workspace')}
       </Link>
     </div>
   )

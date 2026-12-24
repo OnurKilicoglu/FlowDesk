@@ -31,6 +31,9 @@ services:
   api:
     build: ./backend
     environment:
+      ASPNETCORE_ENVIRONMENT: ${APP_ENVIRONMENT:-Production}
+      # Creates a separate demo workspace, only when APP_ENVIRONMENT is Development.
+      Demo__Password: ${DEMO_PASSWORD:-}
       ConnectionStrings__Database: Host=postgres;Database=flowdesk;Username=flowdesk;Password=${POSTGRES_PASSWORD}
       ConnectionStrings__Redis: redis:6379
       Database__MigrateOnStartup: "true"

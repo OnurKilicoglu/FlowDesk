@@ -4,6 +4,7 @@ using FlowDesk.Application.Common;
 using FlowDesk.Domain.Common;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -55,6 +56,10 @@ internal sealed class ApiExceptionHandler(
             GoneException e => (StatusCodes.Status410Gone, e.Code, e.Message),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "changed_meanwhile",
                 "This was changed by someone else at the same time. Reload and try again."),
+            // Something this request refers to was deleted between the check and the write.
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } } =>
+                (StatusCodes.Status409Conflict, "changed_meanwhile",
+                    "This was changed by someone else at the same time. Reload and try again."),
             ConflictException e => (StatusCodes.Status409Conflict, e.Code, e.Message),
             TooManyAttemptsException e => (StatusCodes.Status429TooManyRequests, e.Code, e.Message),
             DomainException e => (StatusCodes.Status400BadRequest, "rule_violated", e.Message),

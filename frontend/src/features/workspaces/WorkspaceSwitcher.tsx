@@ -2,6 +2,7 @@ import { Check, ChevronsUpDown, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { Workspace } from './api'
+import { t } from '@/lib/i18n'
 
 export function WorkspaceSwitcher({ current, workspaces }: { current?: Workspace; workspaces: Workspace[] }) {
   const [open, setOpen] = useState(false)
@@ -33,11 +34,11 @@ export function WorkspaceSwitcher({ current, workspaces }: { current?: Workspace
         ref={button}
         type="button"
         aria-expanded={open}
-        aria-label={`Switch workspace, current: ${current?.name ?? 'none'}`}
+        aria-label={t('Switch workspace, current: {name}', { name: current?.name ?? '-' })}
         onClick={() => setOpen(!open)}
         className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-3 text-left text-sm font-medium text-white hover:bg-white/8"
       >
-        <span className="flex-1 truncate">{current?.name ?? 'Choose workspace'}</span>
+        <span className="flex-1 truncate">{current?.name ?? t('Choose workspace')}</span>
         <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-[#9fb0d0]" />
       </button>
       {open && (
@@ -46,13 +47,13 @@ export function WorkspaceSwitcher({ current, workspaces }: { current?: Workspace
             {workspaces.map((w) => (
               <li key={w.id}>
                 <Link
-                  to={`/w/${w.slug}/members`}
+                  to={`/w/${w.slug}`}
                   aria-current={w.id === current?.id || undefined}
                   onClick={() => setOpen(false)}
                   className={row}
                 >
                   <span className="flex-1 truncate">{w.name}</span>
-                  <span className="text-ink-muted">{w.role}</span>
+                  <span className="text-ink-muted">{t(w.role)}</span>
                   {w.id === current?.id && <Check aria-hidden className="size-4 text-accent" />}
                 </Link>
               </li>
@@ -60,7 +61,7 @@ export function WorkspaceSwitcher({ current, workspaces }: { current?: Workspace
           </ul>
           <Link to="/workspaces/new" onClick={() => setOpen(false)} className={`${row} mt-1 font-medium text-accent`}>
             <Plus aria-hidden className="size-4" />
-            New workspace
+            {t('New workspace')}
           </Link>
         </div>
       )}

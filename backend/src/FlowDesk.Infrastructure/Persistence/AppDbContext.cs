@@ -45,6 +45,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        modelBuilder.HasDbFunction(typeof(TextSearch).GetMethod(nameof(TextSearch.Fold))!).HasName("search_fold");
 
         // Applied by interface, so a new tenant entity cannot be added without its filter.
         var apply = typeof(AppDbContext).GetMethod(
@@ -94,6 +95,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         await work();
         await transaction.CommitAsync(cancellationToken);
     }
+
+    public Task LockProjectAsync(Guid projectId, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM projects WHERE id = {projectId} AND workspace_id = {CurrentWorkspaceId} FOR UPDATE",
+            cancellationToken);
 
     /// <summary>Query filters only protect reads; this stops writes that leave the current tenant.</summary>
     private void GuardTenantWrites()

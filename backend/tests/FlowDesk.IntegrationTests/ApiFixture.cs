@@ -69,9 +69,12 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         var tenant = new TenantContext();
         if (workspaceId is { } id)
             tenant.Enter(id, WorkspaceRole.Owner);
-        return new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+        return NewDbContext(tenant);
+    }
+
+    public AppDbContext NewDbContext(TenantContext tenant) =>
+        new(new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(_postgres.GetConnectionString())
             .UseSnakeCaseNamingConvention()
             .Options, tenant);
-    }
 }

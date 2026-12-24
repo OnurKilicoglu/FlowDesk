@@ -1,20 +1,13 @@
-import { QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse } from 'msw'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter } from 'react-router'
+import { App } from '@/app/App'
 import { routes } from '@/app/routes'
-import { Toaster } from '@/components/ui/Toaster'
-import { queryClient } from '@/lib/queryClient'
 
 /** Renders the whole app at a path, as main.tsx does. */
 export function open(path: string) {
-  render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
-      <Toaster />
-    </QueryClientProvider>,
-  )
+  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />)
   return userEvent.setup()
 }
 

@@ -11,6 +11,7 @@ import type { Workspace } from '@/features/workspaces/api'
 import { showServerError } from '@/lib/forms'
 import { z } from '@/lib/zod'
 import { createInvitation } from './api'
+import { t } from '@/lib/i18n'
 
 const schema = z.object({ email: z.email('Enter a valid email address.'), role: z.enum(['Member', 'Admin']) })
 
@@ -24,14 +25,14 @@ export function InviteDialog({ workspace, onClose }: { workspace: Workspace; onC
 
   if (created) {
     return (
-      <Dialog title="Invitation ready" onClose={onClose}>
+      <Dialog title={t('Invitation ready')} onClose={onClose}>
         <p className="mb-4 text-ink-muted">
-          Send this link to {created.email}. It works once, for 7 days, and is not shown again.
+          {t('Send this link to {email}. It works once, for 7 days, and is not shown again.', { email: created.email })}
         </p>
-        <TextField label="Invitation link" readOnly value={created.link} onFocus={(e) => e.target.select()} />
+        <TextField label={t('Invitation link')} readOnly value={created.link} onFocus={(e) => e.target.select()} />
         <div className="mt-6 flex flex-wrap justify-end gap-3">
           <Button variant="quiet" onClick={onClose}>
-            Done
+            {t('Close')}
           </Button>
           <CopyButton text={created.link} />
         </div>
@@ -40,7 +41,7 @@ export function InviteDialog({ workspace, onClose }: { workspace: Workspace; onC
   }
 
   return (
-    <Dialog title={`Invite to ${workspace.name}`} onClose={onClose}>
+    <Dialog title={t('Invite to {name}', { name: workspace.name })} onClose={onClose}>
       <form
         noValidate
         className="space-y-5"
@@ -53,17 +54,17 @@ export function InviteDialog({ workspace, onClose }: { workspace: Workspace; onC
         })}
       >
         <FormError message={errors.root?.message} />
-        <TextField label="Email" type="email" autoComplete="off" error={errors.email?.message} {...form.register('email')} />
-        <SelectField label="Role" {...form.register('role')}>
-          <option>Member</option>
-          {workspace.role === 'Owner' && <option>Admin</option>}
+        <TextField label={t('Email')} type="email" autoComplete="off" error={errors.email?.message} {...form.register('email')} />
+        <SelectField label={t('Role')} {...form.register('role')}>
+          <option value="Member">{t('Member')}</option>
+          {workspace.role === 'Owner' && <option value="Admin">{t('Admin')}</option>}
         </SelectField>
         <div className="flex justify-end gap-3">
           <Button variant="quiet" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button type="submit" busy={isSubmitting}>
-            Create link
+            {t('Create link')}
           </Button>
         </div>
       </form>
@@ -79,11 +80,11 @@ function CopyButton({ text }: { text: string }) {
         navigator.clipboard
           .writeText(text)
           .then(() => setCopied(true))
-          .catch(() => toast('Copying was blocked. Select the link and copy it.', 'error'))
+          .catch(() => toast(t('Copying was blocked. Select the link and copy it.'), 'error'))
       }
     >
       {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
-      {copied ? 'Copied' : 'Copy link'}
+      {copied ? t('Copied') : t('Copy link')}
     </Button>
   )
 }

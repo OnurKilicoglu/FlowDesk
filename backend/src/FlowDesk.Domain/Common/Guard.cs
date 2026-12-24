@@ -11,4 +11,8 @@ internal static class Guard
             throw new DomainException($"{name} must be at most {maxLength} characters.");
         return trimmed;
     }
+
+    /// <summary>Blank becomes null, so "no value" has a single representation.</summary>
+    public static string? Optional(string? value, int maxLength, string name) =>
+        string.IsNullOrWhiteSpace(value) ? null : Required(value, maxLength, name);
 }

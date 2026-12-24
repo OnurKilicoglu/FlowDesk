@@ -4,13 +4,13 @@
 
 Müşteri, proje ve görev yönetimi için çok kiracılı (multi-tenant) B2B uygulaması. ASP.NET Core 10, React ve PostgreSQL ile geliştiriliyor.
 
-**Durum: 5 aşamadan 2'si tamam.** Hesaplar, workspace'ler, üyeler, roller ve davetler çalışıyor. Aşağıda "planlandı" yazan hiçbir şey henüz yok.
+**Durum: 5 aşamadan 3'ü tamam.** Hesaplar, workspace'ler, roller, müşteriler, projeler ve Kanban görevleri Türkçe ve İngilizce çalışıyor. Aşağıda "planlandı" yazan hiçbir şey henüz yok.
 
 | Aşama | Kapsam | Durum |
 |---|---|---|
 | 1 | Mimari, veri modeli, Docker, kimlik doğrulama, hesap sayfası | Tamamlandı |
 | 2 | Workspace, tenant çözümleme, roller, davetler | Tamamlandı |
-| 3 | Müşteriler, projeler, Kanban görevleri | Planlandı |
+| 3 | Müşteriler, projeler, Kanban görevleri, Türkçe ve İngilizce | Tamamlandı |
 | 4 | Dashboard, gerçek zamanlı bildirimler, audit log | Planlandı |
 | 5 | Demo verileri, ekran görüntüleri, güvenlik incelemesi | Planlandı |
 
@@ -24,18 +24,26 @@ Docker gerekir.
 
 Swagger arayüzü http://localhost:5080/swagger adresinde. Migration'lar API başlarken uygulanır.
 
+### Demo workspace
+
+Başlatmadan önce `.env` içinde `DEMO_PASSWORD` değerini doldurun (`APP_ENVIRONMENT=Development` ile birlikte). API; 5 müşteri, 8 proje ve 20 görev içeren ayrı bir workspace oluşturur, var olan workspace'lere dokunmaz. Bu parolayla `owner@flowdesk.test`, `admin@flowdesk.test`, `mert@flowdesk.test` veya `selin@flowdesk.test` olarak giriş yapın; son ikisi Member rolündedir.
+
 ## Roller
 
-| | Owner | Admin | Member |
-|---|---|---|---|
-| Workspace'i ve üyelerini görme | Evet | Evet | Evet |
-| Workspace'ten ayrılma | Devrettikten sonra | Evet | Evet |
-| Member davet etme ve çıkarma | Evet | Evet | Hayır |
-| Admin davet etme ve çıkarma | Evet | Hayır | Hayır |
-| Rol değiştirme | Evet | Hayır | Hayır |
-| Workspace adını değiştirme, sahipliği devretme | Evet | Hayır | Hayır |
+Workspace'teki herkes tüm müşterileri, projeleri, görevleri ve üyeleri görebilir. Değiştirebildikleri:
 
-Bir workspace'in her zaman tam olarak bir Owner'ı vardır. İki kişiyle denemek için bir e-posta adresi davet edin, bağlantıyı kopyalayıp gizli pencerede açın. FlowDesk e-posta göndermez.
+| | Owner | Admin | Proje sorumlusu (Member) | Ekip üyesi | Diğer Member |
+|---|---|---|---|---|---|
+| Müşteri oluşturma, düzenleme, arşivleme, silme | Evet | Evet | Hayır | Hayır | Hayır |
+| Proje oluşturma, silme, sorumlu seçme | Evet | Evet | Hayır | Hayır | Hayır |
+| Projeyi ve ekibini düzenleme | Evet | Evet | Kendi projesi | Hayır | Hayır |
+| Görev oluşturma, düzenleme, taşıma, atama, yorum | Evet | Evet | Kendi projesi | Ekibinde olduğu projeler | Hayır |
+| Görev arşivleme ve geri yükleme | Evet | Evet | Kendi projesi | Yalnızca kendi oluşturduğu | Hayır |
+| Member davet etme ve çıkarma | Evet | Evet | Hayır | Hayır | Hayır |
+| Admin davet etme ve çıkarma, rol değiştirme | Evet | Hayır | Hayır | Hayır | Hayır |
+| Workspace adını değiştirme, sahipliği devretme | Evet | Hayır | Hayır | Hayır | Hayır |
+
+Bir workspace'in her zaman tam olarak bir Owner'ı vardır; ayrılmak için önce sahipliği devretmesi gerekir. Görevler yalnızca proje ekibindeki kişilere atanabilir. Rolleri iki kişiyle denemek için bir e-posta adresi davet edin, bağlantıyı kopyalayıp gizli pencerede açın. FlowDesk e-posta göndermez.
 
 ## Geliştirme
 
@@ -79,7 +87,7 @@ Integration testleri gerçek API'yi geçici PostgreSQL ve Redis container'ların
 
 ## Dokümantasyon
 
-[Mimari](docs/architecture.md) (İngilizce): sistem ve ER diyagramları, kimlik doğrulama akışı, tenant izolasyonu ve kararların gerekçeleri.
+[Mimari](docs/architecture.md) (İngilizce): sistem ve ER diyagramları, kimlik doğrulama akışı, tenant izolasyonu, pano sıralaması ve kararların gerekçeleri. Elle deneme için [manuel test listesi](docs/manual-test.tr.md).
 
 ## Bilinen limitler
 
@@ -88,6 +96,10 @@ Integration testleri gerçek API'yi geçici PostgreSQL ve Redis container'ların
 - Başarısız girişler hesap ve adres çifti başına sınırlanır. Tek hesaba çok sayıda adresten saldıran biri yalnızca yavaşlatılır.
 - Redis'e erişilemezken başarısız girişler her API örneğinin belleğinde sayılır. Sınır bu sürede örnek başına geçerlidir ve yeniden başlatmada sıfırlanır.
 - E-postalar doğrulanmadığı için davet, yalnızca kişinin bağlantıya ve davet edilen adresle açılmış bir hesaba sahip olduğunu kanıtlar.
+- Bir projenin panosu tüm güncel görevleri tek seferde yükler. Yüzlerce görev için uygundur, binlercesi için değil.
+- Başkalarının değişiklikleri sayfa yeniden açılınca veya odaklanınca görünür; canlı güncelleme 4. aşamada.
+- Aynı müşteriyi veya projeyi iki kişi aynı anda düzenlerse son kaydeden geçerli olur. Görevlerde bu durum algılanır ve eski düzenleme reddedilir.
+- Görev değişikliği geçmişi henüz yok; audit log ile gelecek.
 - Workspace silme henüz yok. Rol ve üyelik değişiklikleri uygulama loguna yazılıyor; audit log ekranı 4. aşamada.
 - Migration'ı başlangıçta çalıştırmak tek API örneği için uygundur. Ölçeklerken ayrı bir dağıtım adımı olmalıdır.
 - TLS'in container'ların önündeki bir proxy'de sonlanması beklenir.

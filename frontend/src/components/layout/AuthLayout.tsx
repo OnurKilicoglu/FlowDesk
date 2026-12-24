@@ -1,11 +1,15 @@
 import { Outlet } from 'react-router'
+import { LanguageButton } from './LanguageButton'
 import { Logo } from './Logo'
 
 export function AuthLayout() {
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-[5fr_7fr] lg:grid-rows-1">
       <header className="relative overflow-hidden bg-sidebar p-6 lg:p-10">
-        <Logo />
+        <div className="on-navy relative z-[1] flex items-center justify-between">
+          <Logo />
+          <LanguageButton className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium text-[#c3cfe6] hover:bg-white/8 hover:text-white" />
+        </div>
         <svg
           viewBox="0 0 300 300"
           aria-hidden

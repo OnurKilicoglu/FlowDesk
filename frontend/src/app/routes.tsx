@@ -5,8 +5,12 @@ import { RequireAnonymous, RequireAuth, SessionBoundary } from '@/features/auth/
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
 import { AcceptInvitationPage } from '@/features/invitations/AcceptInvitationPage'
+import { CustomerPage } from '@/features/customers/CustomerPage'
+import { CustomersPage } from '@/features/customers/CustomersPage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { AccountPage } from '@/features/profile/AccountPage'
+import { ProjectsPage } from '@/features/projects/ProjectsPage'
+import { MyTasksPage } from '@/features/tasks/MyTasksPage'
 import { CreateWorkspacePage, OnboardingPage } from '@/features/workspaces/CreateWorkspacePage'
 import { SettingsPage } from '@/features/workspaces/SettingsPage'
 import { AccessDenied, HomeRedirect, RequireRole, WorkspaceBoundary } from '@/features/workspaces/WorkspaceRoutes'
@@ -42,7 +46,16 @@ export const routes: RouteObject[] = [
                 path: '/w/:slug',
                 element: <WorkspaceBoundary />,
                 children: [
-                  { index: true, element: <Navigate to="members" replace /> },
+                  { index: true, element: <Navigate to="projects" replace /> },
+                  { path: 'customers', element: <CustomersPage /> },
+                  { path: 'customers/:customerId', element: <CustomerPage /> },
+                  { path: 'projects', element: <ProjectsPage /> },
+                  {
+                    path: 'projects/:projectId',
+                    // Loaded on demand, because only this page needs the drag and drop library.
+                    lazy: async () => ({ Component: (await import('@/features/projects/ProjectPage')).ProjectPage }),
+                  },
+                  { path: 'my-tasks', element: <MyTasksPage /> },
                   { path: 'members', element: <MembersPage /> },
                   { element: <RequireRole role="Owner" />, children: [{ path: 'settings', element: <SettingsPage /> }] },
                 ],

@@ -3,6 +3,7 @@ using FlowDesk.API.Common;
 using FlowDesk.Application;
 using FlowDesk.Application.Common;
 using FlowDesk.Infrastructure;
+using FlowDesk.Infrastructure.Demo;
 using FlowDesk.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -73,6 +74,12 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
+
+if (app.Environment.IsDevelopment() && app.Configuration["Demo:Password"] is { Length: > 0 } demoPassword)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<DemoSeeder>().SeedAsync(demoPassword);
 }
 
 app.UseForwardedHeaders();

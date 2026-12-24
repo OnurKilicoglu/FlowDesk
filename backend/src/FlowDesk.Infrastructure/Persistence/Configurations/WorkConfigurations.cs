@@ -23,9 +23,12 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
     public void Configure(EntityTypeBuilder<Customer> builder)
     {
         builder.Property(c => c.CompanyName).HasMaxLength(Customer.CompanyNameMaxLength);
-        builder.Property(c => c.ContactName).HasMaxLength(120);
+        builder.Property(c => c.ContactName).HasMaxLength(Customer.ContactNameMaxLength);
+        builder.Property(c => c.Industry).HasMaxLength(Customer.IndustryMaxLength);
+        builder.Property(c => c.Address).HasMaxLength(Customer.AddressMaxLength);
+        builder.Property(c => c.Notes).HasMaxLength(Customer.NotesMaxLength);
         builder.Property(c => c.Email).HasMaxLength(User.EmailMaxLength);
-        builder.Property(c => c.Phone).HasMaxLength(40);
+        builder.Property(c => c.Phone).HasMaxLength(Customer.PhoneMaxLength);
         builder.HasIndex(c => new { c.WorkspaceId, c.CompanyName }).IsUnique();
         builder.HasIndex(c => new { c.WorkspaceId, c.Status });
         builder.HasOne<Workspace>().WithMany().HasForeignKey(c => c.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
@@ -57,7 +60,7 @@ internal sealed class ProjectMemberConfiguration : IEntityTypeConfiguration<Proj
     public void Configure(EntityTypeBuilder<ProjectMember> builder)
     {
         builder.HasKey(m => new { m.ProjectId, m.UserId });
-        builder.HasOne(m => m.Project).WithMany()
+        builder.HasOne(m => m.Project).WithMany(p => p.Team)
             .HasForeignKey(m => new { m.WorkspaceId, m.ProjectId })
             .HasPrincipalKey(p => new { p.WorkspaceId, p.Id }).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(m => m.Member).WithMany()
@@ -70,7 +73,8 @@ internal sealed class TaskItemConfiguration : IEntityTypeConfiguration<TaskItem>
 {
     public void Configure(EntityTypeBuilder<TaskItem> builder)
     {
-        builder.ToTable("tasks");
+        builder.ToTable("tasks", t => t.HasCheckConstraint("ck_tasks_dates", "due_date >= start_date"));
+        builder.Property(t => t.Version).IsRowVersion();
         builder.Property(t => t.Title).HasMaxLength(TaskItem.TitleMaxLength);
         builder.Property(t => t.Description).HasMaxLength(TaskItem.DescriptionMaxLength);
         builder.HasIndex(t => new { t.WorkspaceId, t.ProjectId, t.Status, t.Position });

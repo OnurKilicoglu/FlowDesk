@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { refreshSession } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
 import { useSession } from './session'
+import { t } from '@/lib/i18n'
 
 /** Restores the session from the refresh cookie before any route decides who is signed in. */
 export function SessionBoundary() {
@@ -29,13 +30,13 @@ export function SessionBoundary() {
   if (failed) {
     return (
       <main className="grid min-h-dvh place-content-center justify-items-center gap-4 p-6 text-center">
-        <h1 className="text-xl font-semibold">FlowDesk is unreachable</h1>
-        <Button onClick={restore}>Try again</Button>
+        <h1 className="text-xl font-semibold">{t('FlowDesk is unreachable')}</h1>
+        <Button onClick={restore}>{t('Try again')}</Button>
       </main>
     )
   }
   return (
-    <div role="status" aria-label="Loading" className="flex min-h-dvh motion-safe:animate-pulse">
+    <div role="status" aria-label={t('Loading')} className="flex min-h-dvh motion-safe:animate-pulse">
       <div className="hidden w-60 bg-sidebar md:block" />
       <div className="flex-1 space-y-6 p-10">
         <div className="h-8 w-48 rounded-md bg-line" />

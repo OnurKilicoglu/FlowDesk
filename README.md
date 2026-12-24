@@ -4,13 +4,13 @@
 
 A multi-tenant B2B workspace for customers, projects and tasks, built with ASP.NET Core 10, React and PostgreSQL.
 
-**Status: stage 2 of 5.** Accounts, workspaces, members, roles and invitations work. Everything marked "planned" below does not exist yet.
+**Status: stage 3 of 5.** Accounts, workspaces, roles, customers, projects and Kanban tasks work, in English and Turkish. Everything marked "planned" below does not exist yet.
 
 | Stage | Scope | State |
 |---|---|---|
 | 1 | Architecture, data model, Docker, authentication, account page | Done |
 | 2 | Workspaces, tenant resolution, roles, invitations | Done |
-| 3 | Customers, projects, Kanban tasks | Planned |
+| 3 | Customers, projects, Kanban tasks, English and Turkish | Done |
 | 4 | Dashboard, real-time notifications, audit log | Planned |
 | 5 | Demo data, screenshots, security review | Planned |
 
@@ -24,18 +24,26 @@ You need Docker.
 
 Swagger UI is at http://localhost:5080/swagger. Database migrations run when the API starts.
 
+### Demo workspace
+
+Set `DEMO_PASSWORD` in `.env` (with `APP_ENVIRONMENT=Development`) before starting. The API then creates a separate workspace with 5 customers, 8 projects and 20 tasks. Existing workspaces are not touched. Sign in with that password as `owner@flowdesk.test`, `admin@flowdesk.test`, `mert@flowdesk.test` or `selin@flowdesk.test`; the last two are members.
+
 ## Roles
 
-| | Owner | Admin | Member |
-|---|---|---|---|
-| See the workspace and its members | Yes | Yes | Yes |
-| Leave the workspace | After transferring it | Yes | Yes |
-| Invite and remove members | Yes | Yes | No |
-| Invite and remove admins | Yes | No | No |
-| Change roles | Yes | No | No |
-| Rename the workspace, transfer ownership | Yes | No | No |
+Everyone in a workspace can read all of its customers, projects, tasks and members. What they can change:
 
-A workspace always has exactly one owner. To try it with two people, invite an email address, copy the link and open it in a private window. FlowDesk sends no email.
+| | Owner | Admin | Project lead (member) | Team member | Other member |
+|---|---|---|---|---|---|
+| Create, edit, archive, delete customers | Yes | Yes | No | No | No |
+| Create and delete projects, choose the lead | Yes | Yes | No | No | No |
+| Edit a project and its team | Yes | Yes | Their project | No | No |
+| Create, edit, move, assign, comment on tasks | Yes | Yes | Their project | Their projects | No |
+| Archive and restore tasks | Yes | Yes | Their project | Only tasks they created | No |
+| Invite and remove members | Yes | Yes | No | No | No |
+| Invite and remove admins, change roles | Yes | No | No | No | No |
+| Rename the workspace, transfer ownership | Yes | No | No | No | No |
+
+A workspace always has exactly one owner, who can leave only after transferring it. Tasks can be assigned only to people on the project team. To try roles with two people, invite an email address, copy the link and open it in a private window. FlowDesk sends no email.
 
 ## Develop
 
@@ -79,7 +87,7 @@ Integration tests run the real API against throwaway PostgreSQL and Redis contai
 
 ## Documentation
 
-[Architecture](docs/architecture.md) covers the system diagram, ER diagram, authentication flow, tenant isolation and the reasons behind them.
+[Architecture](docs/architecture.md) covers the system diagram, ER diagram, authentication flow, tenant isolation, board ordering and the reasons behind them. The [manual test checklist](docs/manual-test.tr.md) is in Turkish.
 
 ## Known limits
 
@@ -88,6 +96,10 @@ Integration tests run the real API against throwaway PostgreSQL and Redis contai
 - Failed logins are limited per account and address. An attacker using many addresses against one account is only slowed down.
 - While Redis is unreachable, failed logins are counted in the memory of each API instance. The limit then applies per instance and resets on restart.
 - Because emails are not verified, an invitation proves only that someone has the link and an account with the invited address.
+- The board of a project loads all of its current tasks at once, which suits hundreds of tasks, not many thousands.
+- Changes by others appear when a page is reopened or focused again; live updates are stage 4.
+- Two people editing the same customer or project at once: the last save wins. Tasks detect this and refuse the older edit.
+- There is no history of task changes yet; it comes with the audit log.
 - Workspaces cannot be deleted yet. Role and membership changes are written to the application log; the audit log screen is stage 4.
 - Migrating at startup suits a single API instance. Run migrations as a separate deployment step when scaling out.
 - TLS is expected to end at a proxy in front of the containers.

@@ -24,6 +24,7 @@ const secrets = {
   'ConnectionStrings:Redis': `127.0.0.1:${env.REDIS_PORT || 6380}`,
   'Database:MigrateOnStartup': 'true',
   'Jwt:SigningKey': env.JWT_SIGNING_KEY,
+  'Demo:Password': env.DEMO_PASSWORD ?? '',
 }
 
 // Passed through stdin, so the values do not show up in the process list.

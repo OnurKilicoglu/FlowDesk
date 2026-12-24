@@ -79,6 +79,15 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("address");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
                     b.Property<string>("CompanyName")
                         .IsRequired()
                         .HasMaxLength(160)
@@ -98,6 +107,16 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
+
+                    b.Property<string>("Industry")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("industry");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("notes");
 
                     b.Property<string>("Phone")
                         .HasMaxLength(40)
@@ -349,6 +368,10 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
                     b.Property<Guid?>("AssigneeId")
                         .HasColumnType("uuid")
                         .HasColumnName("assignee_id");
@@ -374,6 +397,11 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("due_date");
 
+                    b.PrimitiveCollection<string[]>("Labels")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("labels");
+
                     b.Property<decimal>("Position")
                         .HasColumnType("numeric")
                         .HasColumnName("position");
@@ -387,6 +415,10 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid")
                         .HasColumnName("project_id");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -403,6 +435,12 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.Property<Guid>("WorkspaceId")
                         .HasColumnType("uuid")
@@ -427,7 +465,10 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                     b.HasIndex("WorkspaceId", "ProjectId", "Status", "Position")
                         .HasDatabaseName("ix_tasks_workspace_id_project_id_status_position");
 
-                    b.ToTable("tasks", (string)null);
+                    b.ToTable("tasks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tasks_dates", "due_date >= start_date");
+                        });
                 });
 
             modelBuilder.Entity("FlowDesk.Domain.Users.RefreshToken", b =>
@@ -762,7 +803,7 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("FlowDesk.Domain.Projects.ProjectMember", b =>
                 {
                     b.HasOne("FlowDesk.Domain.Projects.Project", "Project")
-                        .WithMany()
+                        .WithMany("Team")
                         .HasForeignKey("WorkspaceId", "ProjectId")
                         .HasPrincipalKey("WorkspaceId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -885,6 +926,11 @@ namespace FlowDesk.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
 
                     b.Navigation("Workspace");
+                });
+
+            modelBuilder.Entity("FlowDesk.Domain.Projects.Project", b =>
+                {
+                    b.Navigation("Team");
                 });
 
             modelBuilder.Entity("FlowDesk.Domain.Workspaces.Workspace", b =>

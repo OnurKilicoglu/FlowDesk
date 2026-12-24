@@ -13,11 +13,17 @@ public enum TaskItemStatus
     Done
 }
 
+public sealed record TaskDetails(
+    string Title, string? Description, Guid? AssigneeId, Priority Priority,
+    DateOnly? StartDate, DateOnly? DueDate, IReadOnlyCollection<string> Labels);
+
 /// <summary>Named TaskItem to avoid clashing with System.Threading.Tasks.Task.</summary>
 public sealed class TaskItem : Entity, ITenantOwned
 {
     public const int TitleMaxLength = 200;
     public const int DescriptionMaxLength = 8000;
+    public const int LabelMaxLength = 30;
+    public const int MaxLabels = 8;
 
     private TaskItem() { }
 
@@ -27,14 +33,46 @@ public sealed class TaskItem : Entity, ITenantOwned
     {
         WorkspaceId = workspaceId;
         ProjectId = projectId;
-        Title = Guard.Required(title, TitleMaxLength, "Title");
         CreatedById = createdById;
-        AssigneeId = assigneeId;
-        Priority = priority;
-        DueDate = dueDate;
         Status = TaskItemStatus.ToDo;
-        CreatedAt = UpdatedAt = now;
+        CreatedAt = now;
+        Update(new TaskDetails(title, null, assigneeId, priority, null, dueDate, []), now);
     }
+
+    public void Update(TaskDetails details, DateTimeOffset now)
+    {
+        if (details.StartDate > details.DueDate)
+            throw new DomainException("Due date cannot be earlier than start date.");
+
+        var labels = details.Labels
+            .Select(l => Guard.Required(l, LabelMaxLength, "Label"))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (labels.Length > MaxLabels)
+            throw new DomainException($"A task can have at most {MaxLabels} labels.");
+
+        Title = Guard.Required(details.Title, TitleMaxLength, "Title");
+        Description = Guard.Optional(details.Description, DescriptionMaxLength, "Description");
+        AssigneeId = details.AssigneeId;
+        Priority = details.Priority;
+        StartDate = details.StartDate;
+        DueDate = details.DueDate;
+        if (!Labels.SequenceEqual(labels))
+            Labels = labels;
+        UpdatedAt = now;
+    }
+
+    public void Unassign(DateTimeOffset now)
+    {
+        AssigneeId = null;
+        UpdatedAt = now;
+    }
+
+    public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
+
+    public void Restore() => ArchivedAt = null;
+
+    /// <summary>Gives the task a fresh sort key without treating it as a change made by a user.</summary>
+    public void Reposition(decimal position) => Position = position;
 
     public Guid WorkspaceId { get; private set; }
     public Guid ProjectId { get; private set; }
@@ -49,10 +87,16 @@ public sealed class TaskItem : Entity, ITenantOwned
     public WorkspaceMember? Assignee { get; private set; }
     public Guid CreatedById { get; private set; }
     public User CreatedBy { get; private set; } = null!;
+    public DateOnly? StartDate { get; private set; }
     public DateOnly? DueDate { get; private set; }
+    public string[] Labels { get; private set; } = [];
     public DateTimeOffset? CompletedAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
+    public DateTimeOffset? ArchivedAt { get; private set; }
+
+    /// <summary>Changes with every update; clients send it back so stale edits are detected.</summary>
+    public uint Version { get; private set; }
 
     public void MoveTo(TaskItemStatus status, decimal position, DateTimeOffset now)
     {

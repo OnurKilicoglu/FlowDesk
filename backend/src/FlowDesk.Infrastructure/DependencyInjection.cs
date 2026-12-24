@@ -1,6 +1,7 @@
 using FlowDesk.Application.Auth;
 using FlowDesk.Application.Common;
 using FlowDesk.Infrastructure.Auth;
+using FlowDesk.Infrastructure.Demo;
 using FlowDesk.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,8 @@ public static class DependencyInjection
             .UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Database"))
             .UseSnakeCaseNamingConvention());
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+        services.AddScoped<DemoSeeder>();
 
         services.AddSingleton<IConnectionMultiplexer>(sp =>
         {

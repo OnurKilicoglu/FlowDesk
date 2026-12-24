@@ -53,6 +53,11 @@ public sealed class MemberService(
         if (userId != currentUser.Id && !WorkspacePolicy.CanRemove(tenant.RequireRole(), member.Role))
             throw Forbidden();
 
+        if (await db.Projects.AnyAsync(p => p.OwnerId == userId, ct))
+            throw new ConflictException("leads_projects", "This person leads projects. Choose another lead for them first.");
+
+        foreach (var task in await db.Tasks.Where(t => t.AssigneeId == userId).ToListAsync(ct))
+            task.Unassign(clock.GetUtcNow());
         db.WorkspaceMembers.Remove(member);
         await RevokeExcessInvitationsAsync(userId, null, ct);
         await db.SaveChangesAsync(ct);
